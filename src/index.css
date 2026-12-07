@@ -1740,27 +1740,199 @@ html[lang='ta'] .hero-headline {
 
 .admin-topbar-inner {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding-top: 14px;
-  padding-bottom: 14px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.admin-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--bg-panel);
+  color: var(--ivory);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.admin-icon-btn:hover:not(:disabled) {
+  border-color: var(--brass);
+  background: var(--bg-stone);
+}
+
+.admin-icon-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 4px;
+  border: 1px solid var(--brass);
+  background: var(--brass);
+  color: #080809;
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 0.16s ease;
+}
+
+.admin-save-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.admin-save-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .admin-header-title {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .admin-header-title strong {
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 0.96rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .admin-header-title span {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   color: var(--ivory-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-tab-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.admin-tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--hairline);
+  background: var(--bg-panel);
+  color: var(--ivory-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.admin-tab-btn:hover {
+  border-color: var(--hairline-strong);
+  color: var(--ivory);
+}
+
+.admin-tab-btn.active {
+  border-color: var(--brass);
+  color: var(--brass-bright);
+  background: var(--brass-dim);
+}
+
+.admin-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brass);
+  color: #080809;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+@media (max-width: 860px) {
+  .admin-topbar-inner {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .admin-topbar-brand {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .admin-topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .admin-save-btn {
+    flex: 1;
+  }
+  .admin-icon-btn.compact-mobile {
+    padding: 0;
+    width: 36px;
+  }
+  .admin-icon-btn.compact-mobile .admin-btn-text {
+    display: none;
+  }
+  .admin-tab-btn {
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 4px;
+    font-size: 0.72rem;
+  }
+  .admin-tab-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 16px;
+    height: 16px;
+    font-size: 0.64rem;
+  }
 }
 
 .admin-login-card {

@@ -223,6 +223,12 @@ export interface Translations {
     adminRoleError: (email: string) => string;
     dashboardTitle: string;
     logoutBtn: string;
+    shortExitBtn: string;
+    shortSaveBtn: string;
+    shortTabBusiness: string;
+    shortTabProducts: string;
+    shortTabCallbacks: string;
+    shortTabHero: string;
     saveAllBtn: string;
     savingText: string;
     savedToast: string;
@@ -579,6 +585,12 @@ export const translations: Record<Lang, Translations> = {
         `${email} does not have administrator permissions.`,
       dashboardTitle: 'Admin Control Center',
       logoutBtn: 'Sign Out',
+      shortExitBtn: 'Website',
+      shortSaveBtn: 'Save Live',
+      shortTabBusiness: 'Contacts',
+      shortTabProducts: 'Products',
+      shortTabCallbacks: 'Callbacks',
+      shortTabHero: 'Hero',
       saveAllBtn: 'Save All Changes Live',
       savingText: 'Saving...',
       savedToast: 'All website changes saved and published!',
@@ -934,6 +946,12 @@ export const translations: Record<Lang, Translations> = {
         `${email} கணக்கிற்கு நிர்வாக அனுமதி இல்லை.`,
       dashboardTitle: 'நிர்வாகக் கட்டுப்பாட்டுப் பலகை',
       logoutBtn: 'வெளியேறு',
+      shortExitBtn: 'தளம்',
+      shortSaveBtn: 'சேமி',
+      shortTabBusiness: 'தொடர்பு',
+      shortTabProducts: 'சாதனம்',
+      shortTabCallbacks: 'அழைப்பு',
+      shortTabHero: 'முகப்பு',
       saveAllBtn: 'அனைத்து மாற்றங்களையும் சேமி',
       savingText: 'சேமிக்கப்படுகிறது...',
       savedToast: 'அனைத்து மாற்றங்களும் இணையதளத்தில் சேமிக்கப்பட்டன!',

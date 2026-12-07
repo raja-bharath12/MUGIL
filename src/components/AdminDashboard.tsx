@@ -4,15 +4,20 @@ import {
   Check,
   ExternalLink,
   ImagePlus,
+  Inbox,
   Loader2,
   LogOut,
   Mail,
+  Package,
+  Phone,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
   Shield,
+  SlidersHorizontal,
   Trash2,
+  Undo2,
   Upload,
   X,
 } from 'lucide-react';
@@ -474,21 +479,26 @@ export function AdminDashboard({
     <div className="admin-shell">
       <header className="admin-topbar">
         <div className="container admin-topbar-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button type="button" className="btn-outline" onClick={onExit} data-testid="admin-exit-btn">
+          <div className="admin-topbar-brand">
+            <button
+              type="button"
+              className="admin-icon-btn compact-mobile"
+              onClick={onExit}
+              title={t.admin.exitToSite}
+              aria-label={t.admin.exitToSite}
+              data-testid="admin-exit-btn"
+            >
               <ArrowLeft size={16} />
-              <span>{t.admin.exitToSite}</span>
+              <span className="admin-btn-text">{t.admin.shortExitBtn}</span>
             </button>
             <div className="admin-header-title">
               <strong>{t.admin.dashboardTitle}</strong>
-              <span>
-                {t.admin.signedInAs}: {authUser.email}
-              </span>
+              <span>{authUser.email}</span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-            <div className="lang-toggle" role="group">
+          <div className="admin-topbar-actions">
+            <div className="lang-toggle" role="group" aria-label="Language switch">
               <button
                 type="button"
                 className={`lang-toggle-btn ${lang === 'ta' ? 'active' : ''}`}
@@ -506,42 +516,44 @@ export function AdminDashboard({
             </div>
 
             {hasUnsavedChanges && (
-              <>
-                <span
-                  className="nav-status-pill unverified"
-                  style={{ fontSize: '0.74rem' }}
-                >
-                  {t.admin.unsavedChangesBadge}
-                </span>
-                <button
-                  type="button"
-                  className="btn-outline"
-                  style={{ padding: '8px 12px', fontSize: '0.8rem' }}
-                  onClick={() => {
-                    setSaveError('');
-                    setDraftOverride(null);
-                  }}
-                  disabled={saving}
-                >
-                  {t.admin.discardChangesBtn}
-                </button>
-              </>
+              <button
+                type="button"
+                className="admin-icon-btn"
+                onClick={() => {
+                  setSaveError('');
+                  setDraftOverride(null);
+                }}
+                disabled={saving}
+                title={t.admin.discardChangesBtn}
+                aria-label={t.admin.discardChangesBtn}
+              >
+                <Undo2 size={15} color="#E0A94F" />
+                <span>{t.admin.discardChangesBtn}</span>
+              </button>
             )}
 
             <button
               type="button"
-              className="btn-brass"
+              className="admin-save-btn"
               onClick={() => persistDraft(draft)}
               disabled={saving}
+              title={t.admin.saveAllBtn}
               data-testid="admin-save-all"
             >
-              <Save size={16} />
-              <span>{saving ? t.admin.savingText : t.admin.saveAllBtn}</span>
+              {saving ? <Loader2 size={15} className="auth-spin" /> : <Save size={15} />}
+              <span>{saving ? t.admin.savingText : t.admin.shortSaveBtn}</span>
             </button>
 
-            <button type="button" className="btn-outline" onClick={onSignOut}>
-              <LogOut size={16} />
-              <span>{t.admin.logoutBtn}</span>
+            <button
+              type="button"
+              className="admin-icon-btn compact-mobile"
+              onClick={onSignOut}
+              title={t.admin.logoutBtn}
+              aria-label={t.admin.logoutBtn}
+              style={{ color: 'var(--rose)' }}
+            >
+              <LogOut size={15} />
+              <span className="admin-btn-text">{t.admin.logoutBtn}</span>
             </button>
           </div>
         </div>
@@ -576,39 +588,49 @@ export function AdminDashboard({
           </div>
         )}
 
-        <div className="category-rail" role="tablist">
+        <div className="admin-tab-grid" role="tablist">
           <button
             type="button"
-            className={`cat-btn ${activeTab === 'business' ? 'active' : ''}`}
+            className={`admin-tab-btn ${activeTab === 'business' ? 'active' : ''}`}
             onClick={() => setActiveTab('business')}
+            title={t.admin.tabBusiness}
             data-testid="admin-tab-business"
           >
-            {t.admin.tabBusiness}
+            <Phone size={16} />
+            <span>{t.admin.shortTabBusiness}</span>
           </button>
           <button
             type="button"
-            className={`cat-btn ${activeTab === 'products' ? 'active' : ''}`}
+            className={`admin-tab-btn ${activeTab === 'products' ? 'active' : ''}`}
             onClick={() => setActiveTab('products')}
+            title={t.admin.tabProducts}
             data-testid="admin-tab-products"
           >
-            {t.admin.tabProducts}
+            <Package size={16} />
+            <span>{t.admin.shortTabProducts}</span>
           </button>
           <button
             type="button"
-            className={`cat-btn ${activeTab === 'callbacks' ? 'active' : ''}`}
+            className={`admin-tab-btn ${activeTab === 'callbacks' ? 'active' : ''}`}
             onClick={() => setActiveTab('callbacks')}
+            title={t.admin.tabCallbacks}
             data-testid="admin-tab-callbacks"
           >
-            {t.admin.tabCallbacks}
-            {callbacks.length > 0 ? ` (${callbacks.length})` : ''}
+            <Inbox size={16} />
+            <span>{t.admin.shortTabCallbacks}</span>
+            {callbacks.length > 0 && (
+              <span className="admin-tab-badge">{callbacks.length}</span>
+            )}
           </button>
           <button
             type="button"
-            className={`cat-btn ${activeTab === 'hero' ? 'active' : ''}`}
+            className={`admin-tab-btn ${activeTab === 'hero' ? 'active' : ''}`}
             onClick={() => setActiveTab('hero')}
+            title={t.admin.tabHeroSecurity}
             data-testid="admin-tab-hero"
           >
-            {t.admin.tabHeroSecurity}
+            <SlidersHorizontal size={16} />
+            <span>{t.admin.shortTabHero}</span>
           </button>
         </div>
 
