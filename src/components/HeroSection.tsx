@@ -1,20 +1,17 @@
-import { ArrowDownRight, PhoneCall } from 'lucide-react';
+import { ArrowDownRight } from 'lucide-react';
 import { useState } from 'react';
 import type { Translations } from '../i18n/translations';
-import type { BusinessInfo, HeroShowcaseTab, Lang } from '../types';
-import { buildTelHref } from '../utils/siteApi';
+import type { HeroShowcaseTab, Lang } from '../types';
 
 interface HeroSectionProps {
   lang: Lang;
   t: Translations;
-  business: BusinessInfo;
   showcaseTabs: HeroShowcaseTab[];
 }
 
-export function HeroSection({ lang, t, business, showcaseTabs }: HeroSectionProps) {
+export function HeroSection({ lang, t, showcaseTabs }: HeroSectionProps) {
   const [activeTabIdx, setActiveTabIdx] = useState(0);
   const currentTab = showcaseTabs[activeTabIdx] ?? showcaseTabs[0];
-  const primaryPhone = business.contactPhones[0]?.phone ?? '+91 98765 43210';
 
   return (
     <section id="home" className="hero-editorial">
@@ -26,14 +23,7 @@ export function HeroSection({ lang, t, business, showcaseTabs }: HeroSectionProp
             <p className="hero-subline">{t.hero.subline}</p>
 
             <div className="hero-btn-row">
-              <a
-                href={buildTelHref(primaryPhone)}
-                className="btn-brass"
-              >
-                <PhoneCall size={17} />
-                <span>{t.hero.primaryCta}</span>
-              </a>
-              <a href="#catalog" className="btn-outline">
+              <a href="#catalog" className="btn-brass">
                 <span>{t.hero.secondaryCta}</span>
                 <ArrowDownRight size={17} />
               </a>

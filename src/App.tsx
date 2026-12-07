@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, PhoneCall } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { CatalogSection } from './components/CatalogSection';
@@ -284,7 +284,18 @@ export function App() {
           }
           onShowToast={showToast}
         />
-        <LoginModal
+        <button
+        type="button"
+        className="floating-contact-btn"
+        onClick={() => handleNavigateSection('contact')}
+        aria-label={t.nav.contact}
+        data-testid="floating-contact-btn"
+      >
+        <PhoneCall size={17} />
+        <span>{t.nav.contact}</span>
+      </button>
+
+      <LoginModal
           open={loginModalOpen}
           initialMode={loginModalMode}
           lang={activeLang}
@@ -401,7 +412,6 @@ export function App() {
             <HeroSection
               lang={lang}
               t={t}
-              business={siteData.business}
               showcaseTabs={siteData.showcaseTabs}
             />
 
@@ -432,6 +442,17 @@ export function App() {
           </>
         )}
       </main>
+
+      <button
+        type="button"
+        className="floating-contact-btn"
+        onClick={() => handleNavigateSection('contact')}
+        aria-label={t.nav.contact}
+        data-testid="floating-contact-btn"
+      >
+        <PhoneCall size={17} />
+        <span>{t.nav.contact}</span>
+      </button>
 
       <LoginModal
         open={loginModalOpen}

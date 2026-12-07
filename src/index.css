@@ -1498,9 +1498,35 @@ html[lang='ta'] .hero-headline {
   cursor: pointer;
 }
 
+.floating-contact-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--brass-bright);
+  background: var(--brass);
+  color: #080809;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.floating-contact-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+}
+
 .toast-bar {
   position: fixed;
-  bottom: 22px;
+  bottom: 82px;
   right: 22px;
   z-index: 80;
   background: var(--bg-stone);
@@ -1657,17 +1683,26 @@ html[lang='ta'] .hero-headline {
     padding: 24px 0;
   }
   .hero-btn-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    display: flex;
   }
   .hero-btn-row .btn-brass,
   .hero-btn-row .btn-outline {
     width: 100%;
-    padding: 11px 10px;
-    font-size: 0.82rem;
+    padding: 12px 14px;
+    font-size: 0.88rem;
     text-align: center;
     justify-content: center;
+  }
+  .floating-contact-btn {
+    right: 14px;
+    bottom: 16px;
+    padding: 11px 15px;
+    font-size: 0.82rem;
+    gap: 7px;
+  }
+  .toast-bar {
+    right: 14px;
+    bottom: 72px;
   }
   .hero-trust-strip {
     grid-template-columns: 1fr;
@@ -1756,7 +1791,6 @@ html[lang='ta'] .hero-headline {
   .gateway-topbar-kicker {
     text-align: left !important;
   }
-  .hero-btn-row,
   .contact-actions-grid {
     grid-template-columns: 1fr;
   }
