@@ -1,7 +1,7 @@
 import { type Analytics, getAnalytics, isSupported as isAnalyticsSupported } from 'firebase/analytics';
 import { type FirebaseApp, getApps, initializeApp } from 'firebase/app';
 import { type Auth, GoogleAuthProvider, getAuth } from 'firebase/auth';
-import { type Firestore, getFirestore } from 'firebase/firestore';
+import { type Firestore, getFirestore, initializeFirestore } from 'firebase/firestore';
 import { type FirebaseStorage, getStorage } from 'firebase/storage';
 
 const ADMIN_LEN = 23;
@@ -58,7 +58,13 @@ let analytics: Analytics | null = null;
 if (isFirebaseConfigured) {
   app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = getFirestore(app);
+  try {
+    db = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    });
+  } catch {
+    db = getFirestore(app);
+  }
   storage = getStorage(app);
   googleProvider = new GoogleAuthProvider();
   googleProvider.setCustomParameters({

@@ -14,6 +14,7 @@ import {
   Shield,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import type { Translations } from '../i18n/translations';
@@ -82,6 +83,7 @@ export function AdminDashboard({
   const [resendingVerify, setResendingVerify] = useState(false);
   const [checkingVerify, setCheckingVerify] = useState(false);
   const [gateError, setGateError] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   const draft = draftOverride ?? siteData;
   const hasUnsavedChanges = draftOverride !== null;
@@ -305,6 +307,7 @@ export function AdminDashboard({
   }
 
   const persistDraft = async (nextDraft: SiteData) => {
+    setSaveError('');
     setSaving(true);
     try {
       const saved = await adminSaveSiteData(nextDraft);
@@ -312,7 +315,9 @@ export function AdminDashboard({
       setDraftOverride(null);
       onShowToast(t.admin.savedToast);
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Save error');
+      const msg = err instanceof Error ? err.message : 'Save error';
+      setSaveError(msg);
+      onShowToast(msg);
     } finally {
       setSaving(false);
     }
@@ -325,12 +330,15 @@ export function AdminDashboard({
     onUrl: (url: string) => void
   ) => {
     if (!file) return;
+    setSaveError('');
     setUploadingSlot(slotKey);
     try {
       const uploadedUrl = await adminUploadImage(file, folder);
       onUrl(uploadedUrl);
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Upload failed');
+      const msg = err instanceof Error ? err.message : 'Upload failed';
+      setSaveError(msg);
+      onShowToast(msg);
     } finally {
       setUploadingSlot(null);
     }
@@ -437,6 +445,7 @@ export function AdminDashboard({
 
   const handleReset = async () => {
     if (!window.confirm(t.admin.resetConfirm)) return;
+    setSaveError('');
     try {
       const fresh = await adminResetSiteData();
       setDraftOverride(null);
@@ -445,7 +454,9 @@ export function AdminDashboard({
       setEditingUnitId(null);
       onShowToast(t.admin.savedToast);
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Reset error');
+      const msg = err instanceof Error ? err.message : 'Reset error';
+      setSaveError(msg);
+      onShowToast(msg);
     }
   };
 
@@ -506,7 +517,10 @@ export function AdminDashboard({
                   type="button"
                   className="btn-outline"
                   style={{ padding: '8px 12px', fontSize: '0.8rem' }}
-                  onClick={() => setDraftOverride(null)}
+                  onClick={() => {
+                    setSaveError('');
+                    setDraftOverride(null);
+                  }}
                   disabled={saving}
                 >
                   {t.admin.discardChangesBtn}
@@ -534,6 +548,34 @@ export function AdminDashboard({
       </header>
 
       <main className="container" style={{ paddingTop: 28, paddingBottom: 72 }}>
+        {saveError && (
+          <div
+            className="auth-alert"
+            role="alert"
+            style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{saveError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSaveError('')}
+              aria-label="Dismiss error"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'inherit',
+                cursor: 'pointer',
+                padding: 4,
+                display: 'inline-flex',
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
         <div className="category-rail" role="tablist">
           <button
             type="button"

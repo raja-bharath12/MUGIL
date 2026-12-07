@@ -456,6 +456,24 @@ function stripUndefinedDeep<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 function formatAdminFirebaseError(err: unknown, fallback: string): Error {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
@@ -463,7 +481,12 @@ function formatAdminFirebaseError(err: unknown, fallback: string): Error {
       : '';
   if (code === 'permission-denied' || code === 'storage/unauthorized') {
     return new Error(
-      'Permission denied by Firebase Rules. Sign in with the authorized owner account and verify firestore.rules / storage.rules are published.'
+      'Permission denied by Firebase Rules. Please publish firestore.rules and storage.rules in Firebase Console.'
+    );
+  }
+  if (code === 'unavailable' || code === 'deadline-exceeded') {
+    return new Error(
+      'Could not reach Firebase Firestore. Check your internet connection and verify Firestore Database is enabled.'
     );
   }
   if (err instanceof Error && err.message) {
@@ -479,10 +502,14 @@ export async function adminSaveSiteData(data: SiteData): Promise<SiteData> {
       throw new Error('UNAUTHORIZED_ACCOUNT');
     }
     try {
-      await setDoc(doc(db, SITE_COLLECTION, SITE_DOC_ID), {
-        ...sanitized,
-        updatedAt: serverTimestamp(),
-      });
+      await withTimeout(
+        setDoc(doc(db, SITE_COLLECTION, SITE_DOC_ID), {
+          ...sanitized,
+          updatedAt: serverTimestamp(),
+        }),
+        12000,
+        'Save timed out waiting for Firestore. Publish firestore.rules in Firebase Console and check your network.'
+      );
     } catch (err) {
       throw formatAdminFirebaseError(err, 'Failed to save changes to Firestore');
     }
@@ -513,7 +540,11 @@ export async function adminUploadImage(
         storage,
         `mugil-sounds/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`
       );
-      await uploadBytes(fileRef, file, { contentType: file.type });
+      await withTimeout(
+        uploadBytes(fileRef, file, { contentType: file.type }),
+        30000,
+        'Image upload timed out. Publish storage.rules in Firebase Console and check your network.'
+      );
       return await getDownloadURL(fileRef);
     } catch (err) {
       throw formatAdminFirebaseError(err, 'Failed to upload image to Firebase Storage');
