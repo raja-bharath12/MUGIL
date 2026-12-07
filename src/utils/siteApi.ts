@@ -27,6 +27,7 @@ import {
   auth,
   db,
   googleProvider,
+  isAuthorizedAdminAccount,
   isAuthorizedAdminEmail,
   isFirebaseConfigured,
   storage,
@@ -135,26 +136,43 @@ function mapFirebaseAuthError(err: unknown): Error {
 function buildAuthUser(
   email: string,
   displayName?: string | null,
-  extra?: Partial<Omit<AuthUser, 'email' | 'displayName' | 'isAdmin'>>
+  extra?: Partial<Omit<AuthUser, 'email' | 'displayName'>>
 ): AuthUser {
   const cleanEmail = email.trim().toLowerCase();
+  const { isAdmin, ...rest } = extra ?? {};
   return {
     email: cleanEmail,
     displayName: displayName?.trim() || cleanEmail.split('@')[0],
-    isAdmin: isAuthorizedAdminEmail(cleanEmail),
-    ...extra,
+    isAdmin: isAdmin ?? isAuthorizedAdminEmail(cleanEmail),
+    ...rest,
   };
+}
+
+function isCurrentFirebaseUserAdmin(): boolean {
+  const current = auth?.currentUser;
+  if (!current) return false;
+  return isAuthorizedAdminAccount({
+    email: current.email,
+    emailVerified: current.emailVerified,
+    providerIds: current.providerData.map((p) => p.providerId),
+  });
 }
 
 function buildAuthUserFromFirebase(fbUser: FirebaseUser): AuthUser {
   const cleanEmail = (fbUser.email ?? '').trim().toLowerCase();
   const resolvedName =
     fbUser.displayName?.trim() || pendingNameByEmail.get(cleanEmail) || null;
+  const providerIds = fbUser.providerData.map((p) => p.providerId);
   return buildAuthUser(cleanEmail, resolvedName, {
     uid: fbUser.uid,
     photoURL: fbUser.photoURL ?? null,
     emailVerified: fbUser.emailVerified,
-    providerId: fbUser.providerData[0]?.providerId,
+    providerId: providerIds[0],
+    isAdmin: isAuthorizedAdminAccount({
+      email: cleanEmail,
+      emailVerified: fbUser.emailVerified,
+      providerIds,
+    }),
   });
 }
 
@@ -249,6 +267,7 @@ export async function registerWithEmail(
       photoURL: cred.user.photoURL ?? null,
       emailVerified: cred.user.emailVerified,
       providerId: cred.user.providerData[0]?.providerId ?? 'password',
+      isAdmin: false,
     });
   } catch (err) {
     throw mapFirebaseAuthError(err);
@@ -350,9 +369,48 @@ export async function submitCallbackRequest(input: {
   return entry;
 }
 
+function loadPreviewCallbacks(): CallbackRequest[] {
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_CALLBACKS_KEY);
+    return raw ? (JSON.parse(raw) as CallbackRequest[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function subscribeToCallbackRequests(
+  onData: (items: CallbackRequest[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  if (isFirebaseConfigured && db && auth) {
+    if (!isCurrentFirebaseUserAdmin()) {
+      onError?.(new Error('UNAUTHORIZED_ACCOUNT'));
+      return () => {};
+    }
+    const q = query(collection(db, CALLBACKS_COLLECTION), orderBy('createdAt', 'desc'));
+    return onSnapshot(
+      q,
+      (snap) => {
+        onData(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CallbackRequest, 'id'>),
+          }))
+        );
+      },
+      (err) => {
+        onError?.(err instanceof Error ? err : new Error('CALLBACKS_LOAD_FAILED'));
+      }
+    );
+  }
+
+  queueMicrotask(() => onData(loadPreviewCallbacks()));
+  return () => {};
+}
+
 export async function fetchCallbackRequests(): Promise<CallbackRequest[]> {
   if (isFirebaseConfigured && db && auth) {
-    if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
+    if (!isCurrentFirebaseUserAdmin()) {
       throw new Error('UNAUTHORIZED_ACCOUNT');
     }
     const q = query(collection(db, CALLBACKS_COLLECTION), orderBy('createdAt', 'desc'));
@@ -363,25 +421,19 @@ export async function fetchCallbackRequests(): Promise<CallbackRequest[]> {
     }));
   }
 
-  try {
-    const raw = window.localStorage.getItem(PREVIEW_CALLBACKS_KEY);
-    return raw ? (JSON.parse(raw) as CallbackRequest[]) : [];
-  } catch {
-    return [];
-  }
+  return loadPreviewCallbacks();
 }
 
 export async function deleteCallbackRequest(id: string): Promise<void> {
   if (isFirebaseConfigured && db && auth) {
-    if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
+    if (!isCurrentFirebaseUserAdmin()) {
       throw new Error('UNAUTHORIZED_ACCOUNT');
     }
     await deleteDoc(doc(db, CALLBACKS_COLLECTION, id));
     return;
   }
   try {
-    const raw = window.localStorage.getItem(PREVIEW_CALLBACKS_KEY);
-    const list = raw ? (JSON.parse(raw) as CallbackRequest[]) : [];
+    const list = loadPreviewCallbacks();
     window.localStorage.setItem(
       PREVIEW_CALLBACKS_KEY,
       JSON.stringify(list.filter((c) => c.id !== id))
@@ -391,18 +443,43 @@ export async function deleteCallbackRequest(id: string): Promise<void> {
   }
 }
 
+function stripUndefinedDeep<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function formatAdminFirebaseError(err: unknown, fallback: string): Error {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  if (code === 'permission-denied' || code === 'storage/unauthorized') {
+    return new Error(
+      'Permission denied by Firebase Rules. Sign in with Google (mugilsounds72@gmail.com) and verify firestore.rules / storage.rules are published.'
+    );
+  }
+  if (err instanceof Error && err.message) {
+    return err;
+  }
+  return new Error(fallback);
+}
+
 export async function adminSaveSiteData(data: SiteData): Promise<SiteData> {
+  const sanitized = stripUndefinedDeep(data);
   if (isFirebaseConfigured && db && auth) {
-    if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
+    if (!isCurrentFirebaseUserAdmin()) {
       throw new Error('UNAUTHORIZED_ACCOUNT');
     }
-    await setDoc(doc(db, SITE_COLLECTION, SITE_DOC_ID), {
-      ...data,
-      updatedAt: serverTimestamp(),
-    });
+    try {
+      await setDoc(doc(db, SITE_COLLECTION, SITE_DOC_ID), {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      throw formatAdminFirebaseError(err, 'Failed to save changes to Firestore');
+    }
   }
-  saveCachedSiteData(data);
-  return data;
+  saveCachedSiteData(sanitized);
+  return sanitized;
 }
 
 export async function adminUploadImage(
@@ -417,17 +494,21 @@ export async function adminUploadImage(
   }
 
   if (isFirebaseConfigured && storage && auth) {
-    if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
+    if (!isCurrentFirebaseUserAdmin()) {
       throw new Error('UNAUTHORIZED_ACCOUNT');
     }
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const safeExt = ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? ext : 'jpg';
-    const fileRef = ref(
-      storage,
-      `mugil-sounds/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`
-    );
-    await uploadBytes(fileRef, file, { contentType: file.type });
-    return await getDownloadURL(fileRef);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const safeExt = ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? ext : 'jpg';
+      const fileRef = ref(
+        storage,
+        `mugil-sounds/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`
+      );
+      await uploadBytes(fileRef, file, { contentType: file.type });
+      return await getDownloadURL(fileRef);
+    } catch (err) {
+      throw formatAdminFirebaseError(err, 'Failed to upload image to Firebase Storage');
+    }
   }
 
   return await new Promise<string>((resolve, reject) => {

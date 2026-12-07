@@ -10,6 +10,16 @@ export function isAuthorizedAdminEmail(email: string | null | undefined): boolea
   return (email ?? '').trim().toLowerCase() === AUTHORIZED_ADMIN_EMAIL;
 }
 
+export function isAuthorizedAdminAccount(params: {
+  email: string | null | undefined;
+  emailVerified?: boolean;
+  providerIds?: string[];
+}): boolean {
+  if (!isAuthorizedAdminEmail(params.email)) return false;
+  const usesGoogle = (params.providerIds ?? []).includes('google.com');
+  return Boolean(params.emailVerified) && usesGoogle;
+}
+
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,

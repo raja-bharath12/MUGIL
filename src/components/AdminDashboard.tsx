@@ -1,17 +1,21 @@
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   ExternalLink,
   ImagePlus,
+  Loader2,
   LogOut,
   Plus,
   RotateCcw,
   Save,
+  Shield,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import type { Translations } from '../i18n/translations';
+import { isFirebaseConfigured } from '../lib/firebase';
 import type {
   AuthUser,
   CallbackRequest,
@@ -26,7 +30,8 @@ import {
   adminSaveSiteData,
   adminUploadImage,
   deleteCallbackRequest,
-  fetchCallbackRequests,
+  signInWithGoogle,
+  subscribeToCallbackRequests,
 } from '../utils/siteApi';
 
 interface AdminDashboardProps {
@@ -37,6 +42,7 @@ interface AdminDashboardProps {
   onChangeLang: (lang: Lang) => void;
   onUpdateSiteData: (next: SiteData) => void;
   onOpenLogin: () => void;
+  onAuthenticated?: (user: AuthUser) => void;
   onSignOut: () => void;
   onExit: () => void;
   onShowToast: (msg: string) => void;
@@ -52,11 +58,12 @@ export function AdminDashboard({
   onChangeLang,
   onUpdateSiteData,
   onOpenLogin,
+  onAuthenticated,
   onSignOut,
   onExit,
   onShowToast,
 }: AdminDashboardProps) {
-  const [draft, setDraft] = useState<SiteData>(() => structuredClone(siteData));
+  const [draftOverride, setDraftOverride] = useState<SiteData | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>('business');
   const [saving, setSaving] = useState(false);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
@@ -64,14 +71,57 @@ export function AdminDashboard({
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
   const [callbacks, setCallbacks] = useState<CallbackRequest[]>([]);
+  const [callbacksError, setCallbacksError] = useState(false);
+  const [googleSigningIn, setGoogleSigningIn] = useState(false);
+  const [gateError, setGateError] = useState('');
+
+  const draft = draftOverride ?? siteData;
+  const hasUnsavedChanges = draftOverride !== null;
+
+  const setDraft = (updater: SiteData | ((prev: SiteData) => SiteData)) => {
+    setDraftOverride((prev) => {
+      const base = prev ?? structuredClone(siteData);
+      return typeof updater === 'function' ? updater(base) : updater;
+    });
+  };
 
   useEffect(() => {
-    if (authUser?.isAdmin && activeTab === 'callbacks') {
-      fetchCallbackRequests()
-        .then(setCallbacks)
-        .catch(() => {});
+    if (!authUser?.isAdmin) return;
+    return subscribeToCallbackRequests(
+      (items) => {
+        setCallbacksError(false);
+        setCallbacks(items);
+      },
+      () => {
+        setCallbacksError(true);
+      }
+    );
+  }, [authUser?.isAdmin]);
+
+  const handleAdminGoogleLogin = async () => {
+    setGateError('');
+    setGoogleSigningIn(true);
+    try {
+      const user = await signInWithGoogle();
+      onAuthenticated?.(user);
+      if (!user.isAdmin) {
+        setGateError(t.admin.adminRoleError(user.email));
+      }
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      if (code === 'AUTH_POPUP_CLOSED') {
+        setGateError(t.auth.errorPopupClosed);
+      } else if (code === 'AUTH_POPUP_BLOCKED') {
+        setGateError(t.auth.errorPopupBlocked);
+      } else if (code === 'AUTH_UNAUTHORIZED_DOMAIN') {
+        setGateError(t.auth.errorUnauthorizedDomain);
+      } else {
+        setGateError(t.auth.errorGeneric);
+      }
+    } finally {
+      setGoogleSigningIn(false);
     }
-  }, [authUser, activeTab]);
+  };
 
   if (!authUser || !authUser.isAdmin) {
     return (
@@ -85,17 +135,108 @@ export function AdminDashboard({
           </div>
         </div>
         <div className="admin-login-card" style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              width: 50,
+              height: 50,
+              margin: '0 auto 14px',
+              borderRadius: 4,
+              background: 'var(--brass-dim)',
+              border: '1px solid var(--brass)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Shield size={22} color="#E0A94F" />
+          </div>
           <h1 style={{ margin: '0 0 12px', fontFamily: 'var(--font-display)', fontSize: '1.3rem' }}>
             {t.admin.dashboardTitle}
           </h1>
-          <p style={{ margin: '0 0 22px', color: 'var(--ivory-muted)', fontSize: '0.92rem' }}>
-            {t.admin.unauthorizedBanner}
+          <p style={{ margin: '0 0 20px', color: 'var(--ivory-muted)', fontSize: '0.92rem' }}>
+            {authUser
+              ? t.admin.signedInCustomerNotice(authUser.email)
+              : t.admin.unauthorizedBanner}
           </p>
+
+          {gateError && (
+            <div className="auth-alert" role="alert" style={{ textAlign: 'left' }}>
+              <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{gateError}</span>
+            </div>
+          )}
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button type="button" className="btn-brass" onClick={onOpenLogin}>
-              {t.nav.loginBtn}
-            </button>
-            <button type="button" className="btn-outline" onClick={onExit}>
+            {isFirebaseConfigured ? (
+              <button
+                type="button"
+                className="auth-google-btn"
+                onClick={handleAdminGoogleLogin}
+                disabled={googleSigningIn}
+                data-testid="admin-google-login-btn"
+              >
+                {googleSigningIn ? (
+                  <Loader2 size={17} className="auth-spin" />
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                )}
+                <span>
+                  {authUser ? t.admin.switchGoogleAdminBtn : t.admin.adminGoogleBtn}
+                </span>
+              </button>
+            ) : (
+              <button type="button" className="btn-brass" onClick={onOpenLogin}>
+                {t.nav.loginBtn}
+              </button>
+            )}
+
+            {isFirebaseConfigured && (
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={onOpenLogin}
+                disabled={googleSigningIn}
+              >
+                {t.admin.adminEmailSignInBtn}
+              </button>
+            )}
+
+            {authUser && (
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ color: 'var(--rose)' }}
+                onClick={onSignOut}
+                disabled={googleSigningIn}
+              >
+                <LogOut size={15} />
+                <span>{t.admin.logoutBtn}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={onExit}
+              disabled={googleSigningIn}
+            >
               {t.admin.exitToSite}
             </button>
           </div>
@@ -109,7 +250,7 @@ export function AdminDashboard({
     try {
       const saved = await adminSaveSiteData(nextDraft);
       onUpdateSiteData(saved);
-      setDraft(structuredClone(saved));
+      setDraftOverride(null);
       onShowToast(t.admin.savedToast);
     } catch (err) {
       onShowToast(err instanceof Error ? err.message : 'Save error');
@@ -239,7 +380,7 @@ export function AdminDashboard({
     if (!window.confirm(t.admin.resetConfirm)) return;
     try {
       const fresh = await adminResetSiteData();
-      setDraft(structuredClone(fresh));
+      setDraftOverride(null);
       onUpdateSiteData(fresh);
       setEditingProductId(null);
       setEditingUnitId(null);
@@ -250,8 +391,13 @@ export function AdminDashboard({
   };
 
   const handleMarkCallbackDone = async (id: string) => {
-    await deleteCallbackRequest(id);
-    setCallbacks((prev) => prev.filter((c) => c.id !== id));
+    try {
+      await deleteCallbackRequest(id);
+      setCallbacks((prev) => prev.filter((c) => c.id !== id));
+      onShowToast(t.admin.callbackRemovedToast);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Failed to update callback request');
+    }
   };
 
   return (
@@ -288,6 +434,26 @@ export function AdminDashboard({
                 EN
               </button>
             </div>
+
+            {hasUnsavedChanges && (
+              <>
+                <span
+                  className="nav-status-pill unverified"
+                  style={{ fontSize: '0.74rem' }}
+                >
+                  {t.admin.unsavedChangesBadge}
+                </span>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '8px 12px', fontSize: '0.8rem' }}
+                  onClick={() => setDraftOverride(null)}
+                  disabled={saving}
+                >
+                  {t.admin.discardChangesBtn}
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -333,6 +499,7 @@ export function AdminDashboard({
             data-testid="admin-tab-callbacks"
           >
             {t.admin.tabCallbacks}
+            {callbacks.length > 0 ? ` (${callbacks.length})` : ''}
           </button>
           <button
             type="button"
@@ -1467,7 +1634,12 @@ export function AdminDashboard({
         {activeTab === 'callbacks' && (
           <section className="admin-card">
             <h2 className="admin-section-title">{t.admin.callbacksHeading}</h2>
-            {callbacks.length === 0 ? (
+            {callbacksError ? (
+              <div className="auth-alert" role="alert">
+                <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{t.admin.callbacksLoadError}</span>
+              </div>
+            ) : callbacks.length === 0 ? (
               <p style={{ margin: 0, color: 'var(--ivory-muted)', fontSize: '0.92rem' }}>
                 {t.admin.noCallbacks}
               </p>

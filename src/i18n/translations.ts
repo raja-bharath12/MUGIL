@@ -203,11 +203,18 @@ export interface Translations {
   admin: {
     exitToSite: string;
     unauthorizedBanner: string;
+    signedInCustomerNotice: (email: string) => string;
+    adminGoogleBtn: string;
+    switchGoogleAdminBtn: string;
+    adminEmailSignInBtn: string;
+    adminRoleError: (email: string) => string;
     dashboardTitle: string;
     logoutBtn: string;
     saveAllBtn: string;
     savingText: string;
     savedToast: string;
+    unsavedChangesBadge: string;
+    discardChangesBtn: string;
     tabBusiness: string;
     tabProducts: string;
     tabHeroSecurity: string;
@@ -278,6 +285,8 @@ export interface Translations {
     resetDataBtn: string;
     resetConfirm: string;
     callbacksHeading: string;
+    callbacksLoadError: string;
+    callbackRemovedToast: string;
     noCallbacks: string;
     markDoneBtn: string;
   };
@@ -532,12 +541,21 @@ export const translations: Record<Lang, Translations> = {
     admin: {
       exitToSite: 'Back to Public Website',
       unauthorizedBanner:
-        'Only the owner account (mugilsounds72@gmail.com) can access the Admin Panel. Please login with mugilsounds72@gmail.com.',
+        'Only the owner Google account (mugilsounds72@gmail.com) can access the Admin Dashboard. All other accounts stay regular user accounts.',
+      signedInCustomerNotice: (email) =>
+        `Currently signed in as ${email} (User Account). Sign in with Google using mugilsounds72@gmail.com for Admin access.`,
+      adminGoogleBtn: 'Continue with Google (Admin)',
+      switchGoogleAdminBtn: 'Switch to Admin Google Account',
+      adminEmailSignInBtn: 'Sign In / Switch via Modal',
+      adminRoleError: (email) =>
+        `${email} is a regular user account. Please select the mugilsounds72@gmail.com Google account for Admin access.`,
       dashboardTitle: 'Admin Control Center',
       logoutBtn: 'Sign Out',
       saveAllBtn: 'Save All Changes Live',
       savingText: 'Saving...',
       savedToast: 'All website changes saved and published!',
+      unsavedChangesBadge: 'Unsaved changes',
+      discardChangesBtn: 'Discard',
       tabBusiness: 'Contacts, WhatsApp & Location',
       tabProducts: 'Equipment & Multi-Angle Photos',
       tabHeroSecurity: 'Hero Showcase & Security',
@@ -609,6 +627,9 @@ export const translations: Record<Lang, Translations> = {
       resetDataBtn: 'Reset All Data to Default',
       resetConfirm: 'Reset all products, photos, and settings back to factory defaults?',
       callbacksHeading: 'Customer Callback Requests',
+      callbacksLoadError:
+        'Could not load callback requests from Firestore. Verify firestore.rules are published and you signed in with Google (mugilsounds72@gmail.com).',
+      callbackRemovedToast: 'Callback request marked as handled',
       noCallbacks: 'No callback requests submitted yet.',
       markDoneBtn: 'Mark Handled',
     },
@@ -860,12 +881,21 @@ export const translations: Record<Lang, Translations> = {
     admin: {
       exitToSite: 'பொது இணையதளத்திற்குத் திரும்பு',
       unauthorizedBanner:
-        'உரிமையாளர் கணக்கு (mugilsounds72@gmail.com) மட்டுமே நிர்வாகப் பக்கத்தில் நுழைய முடியும்.',
+        'உரிமையாளர் Google கணக்கு (mugilsounds72@gmail.com) மட்டுமே நிர்வாகப் பலகையைப் பயன்படுத்த முடியும். மற்ற அனைத்து கணக்குகளும் சாதாரண பயனர் கணக்குகளாகும்.',
+      signedInCustomerNotice: (email) =>
+        `தற்போது ${email} (பயனர் கணக்கு) மூலம் உள்நுழைந்துள்ளீர்கள். நிர்வாக அணுகலுக்கு mugilsounds72@gmail.com Google கணக்கில் உள்நுழையவும்.`,
+      adminGoogleBtn: 'Google மூலம் நிர்வாக உள்நுழைவு',
+      switchGoogleAdminBtn: 'நிர்வாக Google கணக்கிற்கு மாறு',
+      adminEmailSignInBtn: 'மற்ற கணக்கில் உள்நுழைய',
+      adminRoleError: (email) =>
+        `${email} என்பது சாதாரண பயனர் கணக்கு. நிர்வாகத்திற்கு mugilsounds72@gmail.com Google கணக்கைத் தேர்ந்தெடுக்கவும்.`,
       dashboardTitle: 'நிர்வாகக் கட்டுப்பாட்டுப் பலகை',
       logoutBtn: 'வெளியேறு',
       saveAllBtn: 'அனைத்து மாற்றங்களையும் சேமி',
       savingText: 'சேமிக்கப்படுகிறது...',
       savedToast: 'அனைத்து மாற்றங்களும் இணையதளத்தில் சேமிக்கப்பட்டன!',
+      unsavedChangesBadge: 'சேமிக்காத மாற்றங்கள்',
+      discardChangesBtn: 'நிராகரி',
       tabBusiness: 'எண்கள், வாட்ஸ்அப் & இருப்பிடம்',
       tabProducts: 'சாதனங்கள் & புகைப்படங்கள்',
       tabHeroSecurity: 'முகப்பு படங்கள் & பாதுகாப்பு',
@@ -937,6 +967,9 @@ export const translations: Record<Lang, Translations> = {
       resetDataBtn: 'அனைத்தையும் ஆரம்ப நிலைக்கு மாற்று',
       resetConfirm: 'அனைத்து புகைப்படங்கள் மற்றும் மாற்றங்களையும் ஆரம்ப நிலைக்கு மாற்றவா?',
       callbacksHeading: 'வாடிக்கையாளர் அழைப்பு கோரிக்கைகள்',
+      callbacksLoadError:
+        'Firestore-ல் இருந்து அழைப்பு கோரிக்கைகளை ஏற்ற முடியவில்லை. firestore.rules வெளியிடப்பட்டுள்ளதா மற்றும் mugilsounds72@gmail.com Google கணக்கில் உள்நுழைந்துள்ளீர்களா எனச் சரிபார்க்கவும்.',
+      callbackRemovedToast: 'அழைப்பு கோரிக்கை முடிக்கப்பட்டது',
       noCallbacks: 'இதுவரை அழைப்பு கோரிக்கைகள் எதுவும் இல்லை.',
       markDoneBtn: 'முடிந்தது என நீக்கு',
     },

@@ -169,7 +169,7 @@ export function App() {
     } else {
       showToast(t.auth.signedInToast(user.displayName || user.email));
     }
-    if (user.isAdmin) {
+    if (user.isAdmin && !route.isAdmin) {
       pushRoute('#admin', { isAdmin: true, categoryId: null, versionId: null, unitId: null });
     }
   };
@@ -221,6 +221,7 @@ export function App() {
           onChangeLang={(chosen) => setLang(chosen)}
           onUpdateSiteData={(next) => setSiteData(normalizeSiteData(next))}
           onOpenLogin={() => openLoginModal('signin')}
+          onAuthenticated={(user) => handleAuthenticated(user, { isNewRegistration: false })}
           onSignOut={handleSignOut}
           onExit={() =>
             pushRoute('#home', { isAdmin: false, categoryId: null, versionId: null, unitId: null })
