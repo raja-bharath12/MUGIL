@@ -32,7 +32,7 @@ export function LanguageGateway({
           </div>
         </div>
 
-        <div style={{ textAlign: 'right', fontSize: '0.82rem', color: 'var(--ivory-muted)' }}>
+        <div className="gateway-topbar-kicker" style={{ textAlign: 'right', fontSize: '0.82rem', color: 'var(--ivory-muted)' }}>
           <div>{gw.kickerEn}</div>
           <div style={{ color: 'var(--brass)', fontSize: '0.78rem' }}>{gw.kickerTa}</div>
         </div>

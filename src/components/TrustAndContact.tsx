@@ -23,6 +23,17 @@ import type { AuthModalMode } from './LoginModal';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
+function formatWhatsappDisplay(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  }
+  return `+${digits}`;
+}
+
 interface TrustAndContactProps {
   lang: Lang;
   t: Translations;
@@ -175,21 +186,21 @@ export function TrustAndContact({
 
           <div className="contact-split">
             <div className="contact-panel" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <div className="contact-actions-grid">
                 <a
                   href={`tel:${primaryPhone.replace(/\s+/g, '')}`}
-                  className="btn-brass"
+                  className="btn-brass contact-action-btn"
                 >
-                  <PhoneCall size={17} />
+                  <PhoneCall size={17} style={{ flexShrink: 0 }} />
                   <span>{t.contact.directCallBtn}</span>
                 </a>
                 <a
                   href={whatsappDirectUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-outline"
+                  className="btn-outline contact-action-btn"
                 >
-                  <MessageCircle size={17} color="#34d399" />
+                  <MessageCircle size={17} color="#34d399" style={{ flexShrink: 0 }} />
                   <span>{t.contact.whatsappBtn}</span>
                 </a>
                 {business.locationMapUrl && (
@@ -197,41 +208,33 @@ export function TrustAndContact({
                     href={business.locationMapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-outline"
+                    className="btn-outline contact-action-btn contact-action-wide"
                     data-testid="shop-location-link"
                   >
-                    <MapPin size={17} color="#E0A94F" />
+                    <MapPin size={17} color="#E0A94F" style={{ flexShrink: 0 }} />
                     <span>{t.contact.viewOnMapBtn}</span>
-                    <ExternalLink size={14} />
+                    <ExternalLink size={14} style={{ flexShrink: 0 }} />
                   </a>
                 )}
               </div>
 
               {business.contactPhones.length > 0 && (
-                <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 14 }}>
+                <div className="contact-section-block">
                   <span className="mono-kicker" style={{ fontSize: '0.7rem', display: 'block', marginBottom: 10 }}>
                     {t.contact.contactPhonesHeading}
                   </span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="contact-list-stack">
                     {business.contactPhones.map((entry) => (
                       <a
                         key={entry.id}
                         href={`tel:${entry.phone.replace(/\s+/g, '')}`}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '9px 12px',
-                          background: 'var(--bg-panel)',
-                          border: '1px solid var(--hairline)',
-                          borderRadius: 4,
-                        }}
+                        className="contact-entry-row"
                       >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', color: 'var(--ivory-muted)' }}>
-                          <Phone size={15} color="#E0A94F" />
-                          {entry.label[lang]}
+                        <span className="contact-entry-label">
+                          <Phone size={15} color="#E0A94F" style={{ flexShrink: 0 }} />
+                          <span>{entry.label[lang]}</span>
                         </span>
-                        <strong style={{ fontSize: '0.96rem' }}>{entry.phone}</strong>
+                        <strong className="contact-entry-value">{entry.phone}</strong>
                       </a>
                     ))}
                   </div>
@@ -239,32 +242,26 @@ export function TrustAndContact({
               )}
 
               {business.whatsappNumbers.length > 0 && (
-                <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 14 }}>
+                <div className="contact-section-block">
                   <span className="mono-kicker" style={{ fontSize: '0.7rem', display: 'block', marginBottom: 10 }}>
                     {t.contact.whatsappNumbersHeading}
                   </span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="contact-list-stack">
                     {business.whatsappNumbers.map((wa) => (
                       <a
                         key={wa.id}
                         href={`https://wa.me/${wa.number.replace(/\D/g, '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '9px 12px',
-                          background: 'var(--bg-panel)',
-                          border: '1px solid var(--hairline)',
-                          borderRadius: 4,
-                        }}
+                        className="contact-entry-row"
                       >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', color: 'var(--ivory-muted)' }}>
-                          <MessageCircle size={15} color="#34d399" />
-                          {wa.label[lang]}
+                        <span className="contact-entry-label">
+                          <MessageCircle size={15} color="#34d399" style={{ flexShrink: 0 }} />
+                          <span>{wa.label[lang]}</span>
                         </span>
-                        <strong style={{ fontSize: '0.94rem', color: '#34d399' }}>+{wa.number.replace(/\D/g, '')}</strong>
+                        <strong className="contact-entry-value" style={{ color: '#34d399' }}>
+                          {formatWhatsappDisplay(wa.number)}
+                        </strong>
                       </a>
                     ))}
                   </div>
@@ -272,29 +269,31 @@ export function TrustAndContact({
               )}
 
               {business.whatsappGroups.length > 0 && (
-                <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 14 }}>
+                <div className="contact-section-block">
                   <span className="mono-kicker" style={{ fontSize: '0.7rem', display: 'block', marginBottom: 10 }}>
                     {t.contact.whatsappGroupsHeading}
                   </span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div className="contact-groups-grid">
                     {business.whatsappGroups.map((grp, idx) => (
                       <div key={grp.id} className="whatsapp-group-card">
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <Users size={17} color="#34d399" />
-                            <strong style={{ fontSize: '0.96rem', fontFamily: 'var(--font-display)' }}>
-                              {grp.name[lang]}
-                            </strong>
-                          </span>
-                          {grp.groupNumber && (
-                            <span style={{ fontSize: '0.76rem', color: 'var(--ivory-muted)' }}>
-                              {t.contact.groupNumberLabel}: {grp.groupNumber}
+                        <div>
+                          <div className="contact-group-head">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                              <Users size={17} color="#34d399" style={{ flexShrink: 0 }} />
+                              <strong style={{ fontSize: '0.94rem', fontFamily: 'var(--font-display)', lineHeight: 1.3 }}>
+                                {grp.name[lang]}
+                              </strong>
                             </span>
-                          )}
+                            {grp.groupNumber && (
+                              <span className="contact-group-badge">
+                                {t.contact.groupNumberLabel}: {grp.groupNumber}
+                              </span>
+                            )}
+                          </div>
+                          <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: 'var(--ivory-muted)' }}>
+                            {grp.description[lang]}
+                          </p>
                         </div>
-                        <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--ivory-muted)' }}>
-                          {grp.description[lang]}
-                        </p>
                         <a
                           href={grp.link}
                           target="_blank"
@@ -311,36 +310,40 @@ export function TrustAndContact({
                 </div>
               )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--hairline)', paddingTop: 14 }}>
-                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                  <Mail size={17} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--silver-muted)' }}>{t.contact.emailLabel}</div>
-                    <a href={`mailto:${business.email}`} style={{ fontWeight: 600 }}>{business.email}</a>
+              <div className="contact-section-block">
+                <div className="contact-info-grid">
+                  <div className="contact-info-card">
+                    <Mail size={16} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--silver-muted)' }}>{t.contact.emailLabel}</div>
+                      <a href={`mailto:${business.email}`} style={{ fontWeight: 600, fontSize: '0.86rem', wordBreak: 'break-word' }}>
+                        {business.email}
+                      </a>
+                    </div>
                   </div>
-                </div>
 
-                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                  <MapPin size={17} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--silver-muted)' }}>{t.contact.addressLabel}</div>
-                    <div style={{ fontWeight: 600 }}>{business.address[lang]}</div>
+                  <div className="contact-info-card">
+                    <MapPin size={16} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--silver-muted)' }}>{t.contact.addressLabel}</div>
+                      <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>{business.address[lang]}</div>
+                    </div>
                   </div>
-                </div>
 
-                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                  <Clock size={17} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--silver-muted)' }}>{t.contact.hoursLabel}</div>
-                    <div style={{ fontWeight: 600 }}>{business.hours[lang]}</div>
+                  <div className="contact-info-card">
+                    <Clock size={16} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--silver-muted)' }}>{t.contact.hoursLabel}</div>
+                      <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>{business.hours[lang]}</div>
+                    </div>
                   </div>
-                </div>
 
-                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                  <Globe size={17} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--silver-muted)' }}>{t.contact.coverageLabel}</div>
-                    <div style={{ fontSize: '0.86rem', color: 'var(--ivory-muted)' }}>{business.serviceArea[lang]}</div>
+                  <div className="contact-info-card">
+                    <Globe size={16} color="#E0A94F" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--silver-muted)' }}>{t.contact.coverageLabel}</div>
+                      <div style={{ fontSize: '0.84rem', color: 'var(--ivory-muted)' }}>{business.serviceArea[lang]}</div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -535,7 +538,7 @@ export function TrustAndContact({
       {/* FOOTER */}
       <footer className="footer-band">
         <div className="container">
-          <div className="footer-cols" style={{ gridTemplateColumns: '1.6fr 0.8fr' }}>
+          <div className="footer-cols">
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                 <BrandMark size={36} />

@@ -221,39 +221,38 @@ export function UnitDetailPage({
               </div>
 
               {business.contactPhones.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="contact-list-stack">
                   {business.contactPhones.map((c) => (
                     <a
                       key={c.id}
                       href={`tel:${c.phone.replace(/\s+/g, '')}`}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '8px 11px',
-                        background: 'var(--bg-void)',
-                        border: '1px solid var(--hairline)',
-                        borderRadius: 4,
-                        fontSize: '0.84rem',
-                      }}
+                      className="contact-entry-row"
+                      style={{ background: 'var(--bg-void)' }}
                     >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: 'var(--ivory-muted)' }}>
-                        <Phone size={14} color="#E0A94F" />
-                        {c.label[lang]}
+                      <span className="contact-entry-label">
+                        <Phone size={14} color="#E0A94F" style={{ flexShrink: 0 }} />
+                        <span>{c.label[lang]}</span>
                       </span>
-                      <strong>{c.phone}</strong>
+                      <strong className="contact-entry-value">{c.phone}</strong>
                     </a>
                   ))}
                 </div>
               )}
 
               {business.whatsappGroups.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="contact-groups-grid">
                   {business.whatsappGroups.map((grp, idx) => (
                     <div key={grp.id} className="whatsapp-group-card" style={{ padding: 14 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                        <Users size={16} color="#34d399" />
-                        <strong style={{ fontSize: '0.9rem' }}>{grp.name[lang]}</strong>
+                      <div className="contact-group-head">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <Users size={16} color="#34d399" style={{ flexShrink: 0 }} />
+                          <strong style={{ fontSize: '0.9rem' }}>{grp.name[lang]}</strong>
+                        </span>
+                        {grp.groupNumber && (
+                          <span className="contact-group-badge">
+                            {t.contact.groupNumberLabel}: {grp.groupNumber}
+                          </span>
+                        )}
                       </div>
                       <a
                         href={grp.link}
