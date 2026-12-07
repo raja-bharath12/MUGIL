@@ -1,0 +1,1679 @@
+import {
+  ArrowLeft,
+  Check,
+  ExternalLink,
+  ImagePlus,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { type ChangeEvent, useEffect, useState } from 'react';
+import type { Translations } from '../i18n/translations';
+import type {
+  AuthUser,
+  CallbackRequest,
+  EquipmentCategory,
+  EquipmentItem,
+  EquipmentUnit,
+  Lang,
+  SiteData,
+} from '../types';
+import {
+  adminResetSiteData,
+  adminSaveSiteData,
+  adminUploadImage,
+  deleteCallbackRequest,
+  fetchCallbackRequests,
+} from '../utils/siteApi';
+
+interface AdminDashboardProps {
+  lang: Lang;
+  t: Translations;
+  siteData: SiteData;
+  authUser: AuthUser | null;
+  onChangeLang: (lang: Lang) => void;
+  onUpdateSiteData: (next: SiteData) => void;
+  onOpenLogin: () => void;
+  onSignOut: () => void;
+  onExit: () => void;
+  onShowToast: (msg: string) => void;
+}
+
+type AdminTab = 'business' | 'products' | 'callbacks' | 'hero';
+
+export function AdminDashboard({
+  lang,
+  t,
+  siteData,
+  authUser,
+  onChangeLang,
+  onUpdateSiteData,
+  onOpenLogin,
+  onSignOut,
+  onExit,
+  onShowToast,
+}: AdminDashboardProps) {
+  const [draft, setDraft] = useState<SiteData>(() => structuredClone(siteData));
+  const [activeTab, setActiveTab] = useState<AdminTab>('business');
+  const [saving, setSaving] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
+  const [callbacks, setCallbacks] = useState<CallbackRequest[]>([]);
+
+  useEffect(() => {
+    if (authUser?.isAdmin && activeTab === 'callbacks') {
+      fetchCallbackRequests()
+        .then(setCallbacks)
+        .catch(() => {});
+    }
+  }, [authUser, activeTab]);
+
+  if (!authUser || !authUser.isAdmin) {
+    return (
+      <main className="admin-login-shell">
+        <div className="admin-topbar">
+          <div className="container admin-topbar-inner">
+            <button type="button" className="btn-outline" onClick={onExit}>
+              <ArrowLeft size={16} />
+              <span>{t.admin.exitToSite}</span>
+            </button>
+          </div>
+        </div>
+        <div className="admin-login-card" style={{ textAlign: 'center' }}>
+          <h1 style={{ margin: '0 0 12px', fontFamily: 'var(--font-display)', fontSize: '1.3rem' }}>
+            {t.admin.dashboardTitle}
+          </h1>
+          <p style={{ margin: '0 0 22px', color: 'var(--ivory-muted)', fontSize: '0.92rem' }}>
+            {t.admin.unauthorizedBanner}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <button type="button" className="btn-brass" onClick={onOpenLogin}>
+              {t.nav.loginBtn}
+            </button>
+            <button type="button" className="btn-outline" onClick={onExit}>
+              {t.admin.exitToSite}
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const persistDraft = async (nextDraft: SiteData) => {
+    setSaving(true);
+    try {
+      const saved = await adminSaveSiteData(nextDraft);
+      onUpdateSiteData(saved);
+      setDraft(structuredClone(saved));
+      onShowToast(t.admin.savedToast);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Save error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUploadFile = async (
+    file: File | undefined,
+    slotKey: string,
+    folder: 'products' | 'hero',
+    onUrl: (url: string) => void
+  ) => {
+    if (!file) return;
+    setUploadingSlot(slotKey);
+    try {
+      const uploadedUrl = await adminUploadImage(file, folder);
+      onUrl(uploadedUrl);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const editingProduct = editingProductId
+    ? draft.catalog.find((p) => p.id === editingProductId) ?? null
+    : null;
+
+  const editingUnit =
+    editingProduct && editingUnitId
+      ? editingProduct.units.find((u) => u.id === editingUnitId) ?? null
+      : null;
+
+  const updateProduct = (productId: string, updater: (prev: EquipmentItem) => EquipmentItem) => {
+    setDraft((prev) => ({
+      ...prev,
+      catalog: prev.catalog.map((item) => (item.id === productId ? updater(item) : item)),
+    }));
+  };
+
+  const updateUnit = (
+    productId: string,
+    unitId: string,
+    updater: (prev: EquipmentUnit) => EquipmentUnit
+  ) => {
+    updateProduct(productId, (prod) => ({
+      ...prod,
+      units: prod.units.map((u) => (u.id === unitId ? updater(u) : u)),
+    }));
+  };
+
+  const handleAddNewProduct = () => {
+    const newId = `item-${Date.now()}`;
+    const sku = `MGL-${Math.floor(100 + Math.random() * 900)}`;
+    const newItem: EquipmentItem = {
+      id: newId,
+      sku,
+      category: 'amplifiers',
+      name: { en: 'New Equipment Version', ta: 'புதிய சாதன மாடல்' },
+      tagline: {
+        en: 'Pro grade specification • Contact owner for rate',
+        ta: 'உயர் தர சாதனம் • விலைக்கு உரிமையாளரைத் தொடர்பு கொள்ள',
+      },
+      description: {
+        en: 'Enter detailed version overview here.',
+        ta: 'சாதனத்தின் முழு விளக்கத்தை இங்கே எழுதவும்.',
+      },
+      image: '/images/amps-mixer.jpg',
+      gallery: [
+        { src: '/images/amps-mixer.jpg', angleLabel: { en: 'Front View', ta: 'முன்புறத் தோற்றம்' } },
+      ],
+      powerRating: '1500W RMS',
+      availableForSale: true,
+      availableForRent: true,
+      specs: [
+        { label: { en: 'Power', ta: 'சக்தி' }, value: { en: '1500W RMS', ta: '1500W RMS' } },
+      ],
+      units: [
+        {
+          id: `${sku.toLowerCase()}-u01`,
+          unitNumber: '01',
+          code: `${sku}-01`,
+          label: { en: 'Unit #01 • Primary Set', ta: 'எண் #01 • முதன்மை செட்' },
+          note: { en: 'Tested & Ready', ta: 'சோதனை செய்யப்பட்டு தயார்' },
+          image: '/images/amps-mixer.jpg',
+          gallery: [
+            { src: '/images/amps-mixer.jpg', angleLabel: { en: 'Front View', ta: 'முன்புறத் தோற்றம்' } },
+          ],
+          specs: [
+            { label: { en: 'Power', ta: 'சக்தி' }, value: { en: '1500W RMS', ta: '1500W RMS' } },
+          ],
+        },
+      ],
+    };
+    setDraft((prev) => ({
+      ...prev,
+      catalog: [newItem, ...prev.catalog],
+    }));
+    setEditingProductId(newId);
+    setEditingUnitId(null);
+  };
+
+  const handleAddUnitToProduct = (prod: EquipmentItem) => {
+    const nextIdx = prod.units.length + 1;
+    const padded = String(nextIdx).padStart(2, '0');
+    const unitId = `${prod.id}-u${Date.now()}`;
+    const newUnit: EquipmentUnit = {
+      id: unitId,
+      unitNumber: padded,
+      code: `${prod.sku}-${padded}`,
+      label: { en: `Unit #${padded} • Event Ready`, ta: `எண் #${padded} • நிகழ்ச்சி செட்` },
+      note: { en: 'Tested & Ready • Contact Owner', ta: 'சோதனை செய்யப்பட்டு தயார்' },
+      image: prod.image,
+      gallery: prod.gallery.map((g) => ({ ...g })),
+      specs: prod.specs.map((s) => ({ ...s })),
+    };
+    updateProduct(prod.id, (p) => ({
+      ...p,
+      units: [...p.units, newUnit],
+    }));
+    setEditingUnitId(unitId);
+  };
+
+  const handleReset = async () => {
+    if (!window.confirm(t.admin.resetConfirm)) return;
+    try {
+      const fresh = await adminResetSiteData();
+      setDraft(structuredClone(fresh));
+      onUpdateSiteData(fresh);
+      setEditingProductId(null);
+      setEditingUnitId(null);
+      onShowToast(t.admin.savedToast);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Reset error');
+    }
+  };
+
+  const handleMarkCallbackDone = async (id: string) => {
+    await deleteCallbackRequest(id);
+    setCallbacks((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  return (
+    <div className="admin-shell">
+      <header className="admin-topbar">
+        <div className="container admin-topbar-inner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button type="button" className="btn-outline" onClick={onExit} data-testid="admin-exit-btn">
+              <ArrowLeft size={16} />
+              <span>{t.admin.exitToSite}</span>
+            </button>
+            <div className="admin-header-title">
+              <strong>{t.admin.dashboardTitle}</strong>
+              <span>
+                {t.admin.signedInAs}: {authUser.email}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+            <div className="lang-toggle" role="group">
+              <button
+                type="button"
+                className={`lang-toggle-btn ${lang === 'ta' ? 'active' : ''}`}
+                onClick={() => onChangeLang('ta')}
+              >
+                தமிழ்
+              </button>
+              <button
+                type="button"
+                className={`lang-toggle-btn ${lang === 'en' ? 'active' : ''}`}
+                onClick={() => onChangeLang('en')}
+              >
+                EN
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="btn-brass"
+              onClick={() => persistDraft(draft)}
+              disabled={saving}
+              data-testid="admin-save-all"
+            >
+              <Save size={16} />
+              <span>{saving ? t.admin.savingText : t.admin.saveAllBtn}</span>
+            </button>
+
+            <button type="button" className="btn-outline" onClick={onSignOut}>
+              <LogOut size={16} />
+              <span>{t.admin.logoutBtn}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="container" style={{ paddingTop: 28, paddingBottom: 72 }}>
+        <div className="category-rail" role="tablist">
+          <button
+            type="button"
+            className={`cat-btn ${activeTab === 'business' ? 'active' : ''}`}
+            onClick={() => setActiveTab('business')}
+            data-testid="admin-tab-business"
+          >
+            {t.admin.tabBusiness}
+          </button>
+          <button
+            type="button"
+            className={`cat-btn ${activeTab === 'products' ? 'active' : ''}`}
+            onClick={() => setActiveTab('products')}
+            data-testid="admin-tab-products"
+          >
+            {t.admin.tabProducts}
+          </button>
+          <button
+            type="button"
+            className={`cat-btn ${activeTab === 'callbacks' ? 'active' : ''}`}
+            onClick={() => setActiveTab('callbacks')}
+            data-testid="admin-tab-callbacks"
+          >
+            {t.admin.tabCallbacks}
+          </button>
+          <button
+            type="button"
+            className={`cat-btn ${activeTab === 'hero' ? 'active' : ''}`}
+            onClick={() => setActiveTab('hero')}
+            data-testid="admin-tab-hero"
+          >
+            {t.admin.tabHeroSecurity}
+          </button>
+        </div>
+
+        {/* TAB 1: CONTACTS, WHATSAPP, GROUPS & LOCATION */}
+        {activeTab === 'business' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <section className="admin-card">
+              <h2 className="admin-section-title">{t.admin.shopIdentityHeading}</h2>
+              <div className="admin-two-col">
+                <div>
+                  <label className="admin-label">{t.admin.emailField}</label>
+                  <input
+                    type="email"
+                    className="field-input"
+                    value={draft.business.email}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        business: { ...prev.business, email: e.target.value },
+                      }))
+                    }
+                    data-testid="admin-email-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="admin-label">{t.admin.mapUrlField}</label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="url"
+                      className="field-input"
+                      value={draft.business.locationMapUrl}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          business: { ...prev.business, locationMapUrl: e.target.value },
+                        }))
+                      }
+                      data-testid="admin-map-url-input"
+                    />
+                    {draft.business.locationMapUrl && (
+                      <a
+                        href={draft.business.locationMapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-outline"
+                        style={{ whiteSpace: 'nowrap', padding: '9px 12px', fontSize: '0.8rem' }}
+                      >
+                        <ExternalLink size={14} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="admin-label">{t.admin.addressEn}</label>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={draft.business.address.en}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        business: {
+                          ...prev.business,
+                          address: { ...prev.business.address, en: e.target.value },
+                        },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label className="admin-label">{t.admin.addressTa}</label>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={draft.business.address.ta}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        business: {
+                          ...prev.business,
+                          address: { ...prev.business.address, ta: e.target.value },
+                        },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label className="admin-label">{t.admin.hoursEn}</label>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={draft.business.hours.en}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        business: {
+                          ...prev.business,
+                          hours: { ...prev.business.hours, en: e.target.value },
+                        },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label className="admin-label">{t.admin.hoursTa}</label>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={draft.business.hours.ta}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        business: {
+                          ...prev.business,
+                          hours: { ...prev.business.hours, ta: e.target.value },
+                        },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="admin-card">
+              <div className="admin-card-head">
+                <h2 className="admin-section-title" style={{ margin: 0 }}>{t.admin.contactPhonesHeading}</h2>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '7px 12px', fontSize: '0.82rem' }}
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      business: {
+                        ...prev.business,
+                        contactPhones: [
+                          ...prev.business.contactPhones,
+                          {
+                            id: `ph-${Date.now()}`,
+                            label: { en: 'Additional Contact', ta: 'கூடுதல் தொடர்பு எண்' },
+                            phone: '+91 ',
+                          },
+                        ],
+                      },
+                    }))
+                  }
+                  data-testid="admin-add-phone-btn"
+                >
+                  <Plus size={15} />
+                  <span>{t.admin.addPhoneBtn.replace('+ ', '')}</span>
+                </button>
+              </div>
+
+              <div className="admin-list-stack">
+                {draft.business.contactPhones.map((entry, idx) => (
+                  <div key={entry.id} className="admin-row-box">
+                    <div className="admin-three-col">
+                      <div>
+                        <label className="admin-label">{t.admin.labelEn}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={entry.label.en}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                contactPhones: prev.business.contactPhones.map((c, i) =>
+                                  i === idx ? { ...c, label: { ...c.label, en: e.target.value } } : c
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.labelTa}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={entry.label.ta}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                contactPhones: prev.business.contactPhones.map((c, i) =>
+                                  i === idx ? { ...c, label: { ...c.label, ta: e.target.value } } : c
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.phoneValue}</label>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <input
+                            type="tel"
+                            className="field-input"
+                            value={entry.phone}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  contactPhones: prev.business.contactPhones.map((c, i) =>
+                                    i === idx ? { ...c, phone: e.target.value } : c
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '8px 10px', color: 'var(--rose)' }}
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  contactPhones: prev.business.contactPhones.filter((_, i) => i !== idx),
+                                },
+                              }))
+                            }
+                            aria-label={t.admin.removeBtn}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="admin-card">
+              <div className="admin-card-head">
+                <h2 className="admin-section-title" style={{ margin: 0 }}>{t.admin.whatsappNumbersHeading}</h2>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '7px 12px', fontSize: '0.82rem' }}
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      business: {
+                        ...prev.business,
+                        whatsappNumbers: [
+                          ...prev.business.whatsappNumbers,
+                          {
+                            id: `wa-${Date.now()}`,
+                            label: { en: 'Rental WhatsApp Desk', ta: 'வாடகை வாட்ஸ்அப் எண்' },
+                            number: '91',
+                          },
+                        ],
+                      },
+                    }))
+                  }
+                  data-testid="admin-add-wa-btn"
+                >
+                  <Plus size={15} />
+                  <span>{t.admin.addWhatsappBtn.replace('+ ', '')}</span>
+                </button>
+              </div>
+
+              <div className="admin-list-stack">
+                {draft.business.whatsappNumbers.map((entry, idx) => (
+                  <div key={entry.id} className="admin-row-box">
+                    <div className="admin-three-col">
+                      <div>
+                        <label className="admin-label">{t.admin.labelEn}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={entry.label.en}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                whatsappNumbers: prev.business.whatsappNumbers.map((w, i) =>
+                                  i === idx ? { ...w, label: { ...w.label, en: e.target.value } } : w
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.labelTa}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={entry.label.ta}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                whatsappNumbers: prev.business.whatsappNumbers.map((w, i) =>
+                                  i === idx ? { ...w, label: { ...w.label, ta: e.target.value } } : w
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.phoneValue}</label>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <input
+                            type="tel"
+                            className="field-input"
+                            value={entry.number}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  whatsappNumbers: prev.business.whatsappNumbers.map((w, i) =>
+                                    i === idx ? { ...w, number: e.target.value } : w
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '8px 10px', color: 'var(--rose)' }}
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  whatsappNumbers: prev.business.whatsappNumbers.filter((_, i) => i !== idx),
+                                },
+                              }))
+                            }
+                            aria-label={t.admin.removeBtn}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="admin-card">
+              <div className="admin-card-head">
+                <h2 className="admin-section-title" style={{ margin: 0 }}>{t.admin.whatsappGroupsHeading}</h2>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '7px 12px', fontSize: '0.82rem' }}
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      business: {
+                        ...prev.business,
+                        whatsappGroups: [
+                          ...prev.business.whatsappGroups,
+                          {
+                            id: `wg-${Date.now()}`,
+                            name: { en: 'MUGIL SOUNDS Event Updates', ta: 'முகில் சவுண்ட்ஸ் நிகழ்ச்சி குழு' },
+                            link: 'https://chat.whatsapp.com/',
+                            groupNumber: '+91 98765 43210',
+                            description: {
+                              en: 'Join for stock updates & lighting reels.',
+                              ta: 'புதிய சாதனங்கள் மற்றும் லைட்டிங் வீடியோக்களைப் பார்க்க இணையுங்கள்.',
+                            },
+                          },
+                        ],
+                      },
+                    }))
+                  }
+                  data-testid="admin-add-group-btn"
+                >
+                  <Plus size={15} />
+                  <span>{t.admin.addGroupBtn.replace('+ ', '')}</span>
+                </button>
+              </div>
+
+              <div className="admin-list-stack">
+                {draft.business.whatsappGroups.map((grp, idx) => (
+                  <div key={grp.id} className="admin-row-box">
+                    <div className="admin-two-col">
+                      <div>
+                        <label className="admin-label">{t.admin.groupNameEn}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={grp.name.en}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                whatsappGroups: prev.business.whatsappGroups.map((g, i) =>
+                                  i === idx ? { ...g, name: { ...g.name, en: e.target.value } } : g
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.groupNameTa}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={grp.name.ta}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                whatsappGroups: prev.business.whatsappGroups.map((g, i) =>
+                                  i === idx ? { ...g, name: { ...g.name, ta: e.target.value } } : g
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.groupLink}</label>
+                        <input
+                          type="url"
+                          className="field-input"
+                          value={grp.link}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                whatsappGroups: prev.business.whatsappGroups.map((g, i) =>
+                                  i === idx ? { ...g, link: e.target.value } : g
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.groupNumber}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={grp.groupNumber}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                whatsappGroups: prev.business.whatsappGroups.map((g, i) =>
+                                  i === idx ? { ...g, groupNumber: e.target.value } : g
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.groupDescEn}</label>
+                        <input
+                          type="text"
+                          className="field-input"
+                          value={grp.description.en}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              business: {
+                                ...prev.business,
+                                whatsappGroups: prev.business.whatsappGroups.map((g, i) =>
+                                  i === idx
+                                    ? { ...g, description: { ...g.description, en: e.target.value } }
+                                    : g
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t.admin.groupDescTa}</label>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={grp.description.ta}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  whatsappGroups: prev.business.whatsappGroups.map((g, i) =>
+                                    i === idx
+                                      ? { ...g, description: { ...g.description, ta: e.target.value } }
+                                      : g
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '8px 10px', color: 'var(--rose)' }}
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  whatsappGroups: prev.business.whatsappGroups.filter((_, i) => i !== idx),
+                                },
+                              }))
+                            }
+                            aria-label={t.admin.removeBtn}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* TAB 2: VERSIONS & NUMBERED UNITS + MULTI-ANGLE PHOTOS */}
+        {activeTab === 'products' && (
+          <div>
+            {editingProduct && editingUnit ? (
+              <section className="admin-card">
+                <div className="admin-card-head">
+                  <h2 className="admin-section-title" style={{ margin: 0 }}>
+                    {editingProduct.name[lang]} — #{editingUnit.unitNumber}
+                  </h2>
+                  <button
+                    type="button"
+                    className="btn-brass"
+                    onClick={() => setEditingUnitId(null)}
+                    data-testid="admin-done-edit-unit"
+                  >
+                    {t.admin.backToVersionEdit}
+                  </button>
+                </div>
+
+                <div className="admin-row-box" style={{ marginBottom: 18 }}>
+                  <label className="admin-label">{t.admin.mainPhotoHeading}</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+                    <img
+                      src={editingUnit.image}
+                      alt={editingUnit.label[lang]}
+                      style={{ width: 130, height: 98, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--hairline-strong)' }}
+                    />
+                    <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <label className="btn-outline" style={{ width: 'fit-content', cursor: 'pointer' }}>
+                        <Upload size={15} />
+                        <span>
+                          {uploadingSlot === 'unit-main' ? t.admin.uploadingText : t.admin.uploadPhotoBtn}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          style={{ display: 'none' }}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            handleUploadFile(e.target.files?.[0], 'unit-main', 'products', (url) =>
+                              updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                                ...u,
+                                image: url,
+                              }))
+                            )
+                          }
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        className="field-input"
+                        value={editingUnit.image}
+                        onChange={(e) =>
+                          updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                            ...u,
+                            image: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="admin-row-box" style={{ marginBottom: 18 }}>
+                  <div className="admin-card-head" style={{ marginBottom: 12 }}>
+                    <label className="admin-label" style={{ margin: 0 }}>{t.admin.anglePhotosHeading}</label>
+                    <label className="btn-outline" style={{ padding: '7px 12px', fontSize: '0.82rem', cursor: 'pointer' }}>
+                      <ImagePlus size={15} />
+                      <span>
+                        {uploadingSlot === 'unit-angle' ? t.admin.uploadingText : t.admin.addAngleBtn.replace('+ ', '')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        style={{ display: 'none' }}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                          handleUploadFile(e.target.files?.[0], 'unit-angle', 'products', (url) =>
+                            updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                              ...u,
+                              gallery: [
+                                ...u.gallery,
+                                {
+                                  src: url,
+                                  angleLabel: { en: 'Side / Rear View', ta: 'பக்கவாட்டு / பின்புறம்' },
+                                },
+                              ],
+                            }))
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <div className="admin-list-stack">
+                    {editingUnit.gallery.map((g, idx) => (
+                      <div key={`${g.src}-${idx}`} className="admin-angle-row">
+                        <img
+                          src={g.src}
+                          alt={g.angleLabel[lang]}
+                          style={{ width: 92, height: 68, objectFit: 'cover', borderRadius: 3, border: '1px solid var(--hairline)' }}
+                        />
+                        <div className="admin-two-col" style={{ flex: 1 }}>
+                          <div>
+                            <label className="admin-label">{t.admin.angleLabelEn}</label>
+                            <input
+                              type="text"
+                              className="field-input"
+                              value={g.angleLabel.en}
+                              onChange={(e) =>
+                                updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                                  ...u,
+                                  gallery: u.gallery.map((ph, i) =>
+                                    i === idx
+                                      ? { ...ph, angleLabel: { ...ph.angleLabel, en: e.target.value } }
+                                      : ph
+                                  ),
+                                }))
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className="admin-label">{t.admin.angleLabelTa}</label>
+                            <input
+                              type="text"
+                              className="field-input"
+                              value={g.angleLabel.ta}
+                              onChange={(e) =>
+                                updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                                  ...u,
+                                  gallery: u.gallery.map((ph, i) =>
+                                    i === idx
+                                      ? { ...ph, angleLabel: { ...ph.angleLabel, ta: e.target.value } }
+                                      : ph
+                                  ),
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          style={{ padding: '6px 10px', fontSize: '0.74rem', color: 'var(--rose)' }}
+                          onClick={() =>
+                            updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                              ...u,
+                              gallery: u.gallery.filter((_, i) => i !== idx),
+                            }))
+                          }
+                        >
+                          {t.admin.removeBtn}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="admin-two-col">
+                  <div>
+                    <label className="admin-label">{t.admin.unitNumberField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingUnit.unitNumber}
+                      onChange={(e) =>
+                        updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                          ...u,
+                          unitNumber: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.unitCodeField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingUnit.code}
+                      onChange={(e) =>
+                        updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                          ...u,
+                          code: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.unitLabelEn}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingUnit.label.en}
+                      onChange={(e) =>
+                        updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                          ...u,
+                          label: { ...u.label, en: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.unitLabelTa}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingUnit.label.ta}
+                      onChange={(e) =>
+                        updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                          ...u,
+                          label: { ...u.label, ta: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.unitNoteEn}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingUnit.note.en}
+                      onChange={(e) =>
+                        updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                          ...u,
+                          note: { ...u.note, en: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.unitNoteTa}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingUnit.note.ta}
+                      onChange={(e) =>
+                        updateUnit(editingProduct.id, editingUnit.id, (u) => ({
+                          ...u,
+                          note: { ...u.note, ta: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </section>
+            ) : editingProduct ? (
+              <section className="admin-card">
+                <div className="admin-card-head">
+                  <h2 className="admin-section-title" style={{ margin: 0 }}>
+                    {t.admin.editorTitleEdit}
+                  </h2>
+                  <button
+                    type="button"
+                    className="btn-brass"
+                    onClick={() => setEditingProductId(null)}
+                    data-testid="admin-done-edit-product"
+                  >
+                    {t.admin.doneEditBtn}
+                  </button>
+                </div>
+
+                <div className="admin-row-box" style={{ marginBottom: 18 }}>
+                  <label className="admin-label">{t.admin.mainPhotoHeading}</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+                    <img
+                      src={editingProduct.image}
+                      alt={editingProduct.name[lang]}
+                      style={{ width: 130, height: 98, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--hairline-strong)' }}
+                    />
+                    <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <label className="btn-outline" style={{ width: 'fit-content', cursor: 'pointer' }}>
+                        <Upload size={15} />
+                        <span>
+                          {uploadingSlot === 'main' ? t.admin.uploadingText : t.admin.uploadPhotoBtn}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          style={{ display: 'none' }}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            handleUploadFile(e.target.files?.[0], 'main', 'products', (url) =>
+                              updateProduct(editingProduct.id, (p) => ({ ...p, image: url }))
+                            )
+                          }
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        className="field-input"
+                        value={editingProduct.image}
+                        onChange={(e) =>
+                          updateProduct(editingProduct.id, (p) => ({ ...p, image: e.target.value }))
+                        }
+                        placeholder={t.admin.photoUrlPlaceholder}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* NUMBERED UNITS INSIDE VERSION */}
+                <div className="admin-row-box" style={{ marginBottom: 18 }}>
+                  <div className="admin-card-head" style={{ marginBottom: 12 }}>
+                    <label className="admin-label" style={{ margin: 0 }}>{t.admin.unitsHeading}</label>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: '7px 12px', fontSize: '0.82rem' }}
+                      onClick={() => handleAddUnitToProduct(editingProduct)}
+                      data-testid="admin-add-unit-btn"
+                    >
+                      <Plus size={15} />
+                      <span>{t.admin.addUnitBtn.replace('+ ', '')}</span>
+                    </button>
+                  </div>
+
+                  <div className="admin-list-stack">
+                    {editingProduct.units.map((u) => (
+                      <div key={u.id} className="admin-angle-row">
+                        <img
+                          src={u.image || editingProduct.image}
+                          alt={u.label[lang]}
+                          style={{ width: 78, height: 58, objectFit: 'cover', borderRadius: 3 }}
+                        />
+                        <div style={{ flex: 1 }}>
+                          <div className="mono-kicker" style={{ fontSize: '0.7rem' }}>
+                            #{u.unitNumber} • {u.code}
+                          </div>
+                          <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{u.label[lang]}</div>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--ivory-muted)' }}>{u.note[lang]}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '7px 11px', fontSize: '0.78rem' }}
+                            onClick={() => setEditingUnitId(u.id)}
+                          >
+                            {t.admin.editUnitBtn}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '7px 10px', color: 'var(--rose)' }}
+                            onClick={() =>
+                              updateProduct(editingProduct.id, (p) => ({
+                                ...p,
+                                units: p.units.filter((x) => x.id !== u.id),
+                              }))
+                            }
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="admin-two-col">
+                  <div>
+                    <label className="admin-label">{t.admin.nameEnField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingProduct.name.en}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({
+                          ...p,
+                          name: { ...p.name, en: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.nameTaField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingProduct.name.ta}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({
+                          ...p,
+                          name: { ...p.name, ta: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.taglineEnField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingProduct.tagline.en}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({
+                          ...p,
+                          tagline: { ...p.tagline, en: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.taglineTaField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingProduct.tagline.ta}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({
+                          ...p,
+                          tagline: { ...p.tagline, ta: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.descEnField}</label>
+                    <textarea
+                      rows={3}
+                      className="field-textarea"
+                      value={editingProduct.description.en}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({
+                          ...p,
+                          description: { ...p.description, en: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.descTaField}</label>
+                    <textarea
+                      rows={3}
+                      className="field-textarea"
+                      value={editingProduct.description.ta}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({
+                          ...p,
+                          description: { ...p.description, ta: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.powerRatingField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingProduct.powerRating}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({ ...p, powerRating: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.skuField}</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={editingProduct.sku}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({ ...p, sku: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">{t.admin.categoryField}</label>
+                    <select
+                      className="field-input"
+                      value={editingProduct.category}
+                      onChange={(e) =>
+                        updateProduct(editingProduct.id, (p) => ({
+                          ...p,
+                          category: e.target.value as EquipmentCategory,
+                        }))
+                      }
+                    >
+                      <option value="speakers">Speakers</option>
+                      <option value="amplifiers">Amplifiers</option>
+                      <option value="lighting">Stage Lighting</option>
+                      <option value="mixers">Mixers & Mics</option>
+                    </select>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 18, paddingTop: 22 }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={editingProduct.availableForSale}
+                        onChange={(e) =>
+                          updateProduct(editingProduct.id, (p) => ({
+                            ...p,
+                            availableForSale: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>{t.admin.saleToggle}</span>
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={editingProduct.availableForRent}
+                        onChange={(e) =>
+                          updateProduct(editingProduct.id, (p) => ({
+                            ...p,
+                            availableForRent: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>{t.admin.rentToggle}</span>
+                    </label>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className="admin-card">
+                <div className="admin-card-head">
+                  <h2 className="admin-section-title" style={{ margin: 0 }}>{t.admin.productsHeading}</h2>
+                  <button
+                    type="button"
+                    className="btn-brass"
+                    onClick={handleAddNewProduct}
+                    data-testid="admin-add-product-btn"
+                  >
+                    <Plus size={16} />
+                    <span>{t.admin.addProductBtn.replace('+ ', '')}</span>
+                  </button>
+                </div>
+
+                <div className="admin-list-stack">
+                  {draft.catalog.map((item) => (
+                    <div key={item.id} className="admin-product-row">
+                      <img
+                        src={item.image}
+                        alt={item.name[lang]}
+                        style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 3, border: '1px solid var(--hairline)' }}
+                      />
+                      <div style={{ flex: 1, minWidth: 200 }}>
+                        <div className="mono-kicker" style={{ fontSize: '0.68rem' }}>
+                          {item.category.toUpperCase()} • {item.sku} • {item.units.length} units
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '1rem' }}>{item.name[lang]}</div>
+                        <div style={{ fontSize: '0.84rem', color: 'var(--ivory-muted)' }}>
+                          {item.tagline[lang]}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          style={{ padding: '8px 12px', fontSize: '0.82rem' }}
+                          onClick={() => {
+                            setEditingProductId(item.id);
+                            setEditingUnitId(null);
+                          }}
+                          data-testid={`admin-edit-${item.id}`}
+                        >
+                          {t.admin.editBtn}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          style={{ padding: '8px 12px', fontSize: '0.82rem', color: 'var(--rose)' }}
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              catalog: prev.catalog.filter((p) => p.id !== item.id),
+                            }))
+                          }
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: CALLBACK REQUESTS INBOX */}
+        {activeTab === 'callbacks' && (
+          <section className="admin-card">
+            <h2 className="admin-section-title">{t.admin.callbacksHeading}</h2>
+            {callbacks.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--ivory-muted)', fontSize: '0.92rem' }}>
+                {t.admin.noCallbacks}
+              </p>
+            ) : (
+              <div className="admin-list-stack">
+                {callbacks.map((cb) => (
+                  <div key={cb.id} className="admin-row-box">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
+                      <div>
+                        <div className="mono-kicker" style={{ fontSize: '0.7rem' }}>
+                          {cb.purpose.toUpperCase()} • {cb.userEmail}
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '1rem', marginTop: 4 }}>
+                          {cb.name} — {cb.phone}
+                        </div>
+                        <p style={{ margin: '6px 0 0', fontSize: '0.88rem', color: 'var(--ivory-muted)' }}>
+                          {cb.message}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        style={{ height: 'fit-content', padding: '7px 12px', fontSize: '0.8rem' }}
+                        onClick={() => handleMarkCallbackDone(cb.id)}
+                      >
+                        <Check size={14} color="#34d399" />
+                        <span>{t.admin.markDoneBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 4: CATEGORIES, HERO SHOWCASE & SECURITY */}
+        {activeTab === 'hero' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <section className="admin-card">
+              <h2 className="admin-section-title">{t.admin.categoriesHeading}</h2>
+              <div className="admin-list-stack">
+                {draft.categories.map((cat, idx) => (
+                  <div key={cat.id} className="admin-row-box">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+                      <img
+                        src={cat.image}
+                        alt={cat.name[lang]}
+                        style={{ width: 120, height: 86, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--hairline)' }}
+                      />
+                      <div style={{ flex: 1, minWidth: 240 }} className="admin-two-col">
+                        <div>
+                          <label className="admin-label">{t.admin.nameEnField}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={cat.name.en}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                categories: prev.categories.map((c, i) =>
+                                  i === idx ? { ...c, name: { ...c.name, en: e.target.value } } : c
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="admin-label">{t.admin.nameTaField}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={cat.name.ta}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                categories: prev.categories.map((c, i) =>
+                                  i === idx ? { ...c, name: { ...c.name, ta: e.target.value } } : c
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
+                        <div style={{ gridColumn: '1 / -1' }}>
+                          <label className="btn-outline" style={{ width: 'fit-content', padding: '7px 12px', fontSize: '0.82rem', cursor: 'pointer' }}>
+                            <Upload size={14} />
+                            <span>
+                              {uploadingSlot === `cat-${idx}` ? t.admin.uploadingText : t.admin.uploadPhotoBtn}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              style={{ display: 'none' }}
+                              onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                handleUploadFile(e.target.files?.[0], `cat-${idx}`, 'products', (url) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    categories: prev.categories.map((c, i) =>
+                                      i === idx ? { ...c, image: url } : c
+                                    ),
+                                  }))
+                                )
+                              }
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="admin-card">
+              <h2 className="admin-section-title">{t.admin.heroShowcaseHeading}</h2>
+              <div className="admin-list-stack">
+                {draft.showcaseTabs.map((tab, idx) => (
+                  <div key={tab.id} className="admin-row-box">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+                      <img
+                        src={tab.image}
+                        alt={tab.title[lang]}
+                        style={{ width: 120, height: 86, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--hairline)' }}
+                      />
+                      <div style={{ flex: 1, minWidth: 240 }} className="admin-two-col">
+                        <div>
+                          <label className="admin-label">{t.admin.nameEnField}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={tab.title.en}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                showcaseTabs: prev.showcaseTabs.map((s, i) =>
+                                  i === idx ? { ...s, title: { ...s.title, en: e.target.value } } : s
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="admin-label">{t.admin.nameTaField}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={tab.title.ta}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                showcaseTabs: prev.showcaseTabs.map((s, i) =>
+                                  i === idx ? { ...s, title: { ...s.title, ta: e.target.value } } : s
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
+                        <div style={{ gridColumn: '1 / -1' }}>
+                          <label className="btn-outline" style={{ width: 'fit-content', padding: '7px 12px', fontSize: '0.82rem', cursor: 'pointer' }}>
+                            <Upload size={14} />
+                            <span>
+                              {uploadingSlot === `hero-${idx}` ? t.admin.uploadingText : t.admin.uploadPhotoBtn}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              style={{ display: 'none' }}
+                              onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                handleUploadFile(e.target.files?.[0], `hero-${idx}`, 'hero', (url) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    showcaseTabs: prev.showcaseTabs.map((s, i) =>
+                                      i === idx ? { ...s, image: url } : s
+                                    ),
+                                  }))
+                                )
+                              }
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="admin-card">
+              <h2 className="admin-section-title">{t.admin.securityHeading}</h2>
+              <p style={{ margin: '0 0 18px', color: 'var(--ivory-muted)', fontSize: '0.9rem' }}>
+                {t.admin.securityAccountNote}
+              </p>
+
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ color: 'var(--rose)' }}
+                onClick={handleReset}
+              >
+                <RotateCcw size={15} />
+                <span>{t.admin.resetDataBtn}</span>
+              </button>
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
