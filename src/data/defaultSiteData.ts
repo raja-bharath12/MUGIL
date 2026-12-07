@@ -105,6 +105,7 @@ export const DEFAULT_SITE_DATA: SiteData = {
         },
       },
     ],
+    instagramAccounts: [],
   },
   categories: [
     {

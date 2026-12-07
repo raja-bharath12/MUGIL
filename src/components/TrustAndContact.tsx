@@ -18,12 +18,14 @@ import { type FormEvent, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { AuthUser, BusinessInfo, FaqItem, Lang } from '../types';
 import {
+  buildInstagramUrl,
   buildTelHref,
   buildWhatsappUrl,
+  formatInstagramHandle,
   formatWhatsappDisplay,
   submitCallbackRequest,
 } from '../utils/siteApi';
-import { BrandMark } from './BrandMark';
+import { BrandMark, InstagramIcon } from './BrandMark';
 import type { AuthModalMode } from './LoginModal';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -339,6 +341,48 @@ export function TrustAndContact({
                         >
                           <MessageCircle size={16} />
                           <span>{t.contact.whatsappGroupBtn}</span>
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(business.instagramAccounts ?? []).length > 0 && (
+                <div className="contact-section-block">
+                  <span className="mono-kicker" style={{ fontSize: '0.7rem', display: 'block', marginBottom: 10 }}>
+                    {t.contact.instagramHeading}
+                  </span>
+                  <div className="contact-groups-grid">
+                    {(business.instagramAccounts ?? []).map((ig, idx) => (
+                      <div key={ig.id} className="instagram-card">
+                        <div>
+                          <div className="contact-group-head">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                              <InstagramIcon size={17} color="#f472b6" />
+                              <strong style={{ fontSize: '0.94rem', fontFamily: 'var(--font-display)', lineHeight: 1.3 }}>
+                                {ig.name[lang]}
+                              </strong>
+                            </span>
+                            <span className="instagram-handle-badge">
+                              {formatInstagramHandle(ig.handle, ig.url)}
+                            </span>
+                          </div>
+                          {ig.description[lang] && (
+                            <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: 'var(--ivory-muted)' }}>
+                              {ig.description[lang]}
+                            </p>
+                          )}
+                        </div>
+                        <a
+                          href={buildInstagramUrl(ig.url, ig.handle)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="instagram-btn"
+                          data-testid={idx === 0 ? 'instagram-profile-link' : `instagram-profile-link-${idx}`}
+                        >
+                          <InstagramIcon size={16} color="#ffffff" />
+                          <span>{t.contact.instagramFollowBtn}</span>
                         </a>
                       </div>
                     ))}

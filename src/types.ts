@@ -73,6 +73,14 @@ export interface WhatsAppGroupEntry {
   description: LocalizedText;
 }
 
+export interface InstagramAccountEntry {
+  id: string;
+  name: LocalizedText;
+  handle: string;
+  url: string;
+  description: LocalizedText;
+}
+
 export interface HeroShowcaseTab {
   id: string;
   code: string;
@@ -93,6 +101,7 @@ export interface BusinessInfo {
   contactPhones: ContactPhoneEntry[];
   whatsappNumbers: WhatsAppNumberEntry[];
   whatsappGroups: WhatsAppGroupEntry[];
+  instagramAccounts?: InstagramAccountEntry[];
 }
 
 export interface FaqItem {

@@ -1176,6 +1176,48 @@ html[lang='ta'] .hero-headline {
   filter: brightness(1.08);
 }
 
+.instagram-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 16px;
+  background: rgba(225, 48, 108, 0.08);
+  border: 1px solid rgba(225, 48, 108, 0.38);
+  border-radius: 4px;
+}
+
+.instagram-handle-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #f472b6;
+  background: rgba(225, 48, 108, 0.14);
+  border: 1px solid rgba(225, 48, 108, 0.38);
+  padding: 2px 7px;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.instagram-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f59e0b 0%, #ec4899 55%, #8b5cf6 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.88rem;
+  transition: filter 0.16s ease;
+}
+
+.instagram-btn:hover {
+  filter: brightness(1.08);
+}
+
 /* ==================== TRUST LEDGER, REVIEWS, FAQ, CONTACT ==================== */
 
 .trust-grid {

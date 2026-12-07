@@ -73,6 +73,13 @@ function getRouteFromHash(): ParsedRoute {
 }
 
 function normalizeSiteData(raw: SiteData): SiteData {
+  const business = {
+    ...DEFAULT_SITE_DATA.business,
+    ...(raw.business ?? {}),
+    instagramAccounts: Array.isArray(raw.business?.instagramAccounts)
+      ? raw.business.instagramAccounts
+      : DEFAULT_SITE_DATA.business.instagramAccounts ?? [],
+  };
   const categories =
     Array.isArray(raw.categories) && raw.categories.length > 0
       ? raw.categories
@@ -87,7 +94,7 @@ function normalizeSiteData(raw: SiteData): SiteData {
           : fallback?.units ?? [],
     };
   });
-  return { ...raw, categories, catalog };
+  return { ...raw, business, categories, catalog };
 }
 
 export function App() {

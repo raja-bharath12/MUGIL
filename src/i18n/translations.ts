@@ -174,6 +174,8 @@ export interface Translations {
     whatsappGroupsHeading: string;
     whatsappGroupBtn: string;
     groupNumberLabel: string;
+    instagramHeading: string;
+    instagramFollowBtn: string;
     contactPhonesHeading: string;
     whatsappNumbersHeading: string;
     emailLabel: string;
@@ -252,6 +254,15 @@ export interface Translations {
     addWhatsappBtn: string;
     whatsappGroupsHeading: string;
     addGroupBtn: string;
+    instagramAccountsHeading: string;
+    addInstagramBtn: string;
+    instagramNameEn: string;
+    instagramNameTa: string;
+    instagramHandle: string;
+    instagramUrl: string;
+    instagramDescEn: string;
+    instagramDescTa: string;
+    noInstagramNotice: string;
     labelEn: string;
     labelTa: string;
     phoneValue: string;
@@ -529,6 +540,8 @@ export const translations: Record<Lang, Translations> = {
       whatsappGroupsHeading: 'Official WhatsApp Groups',
       whatsappGroupBtn: 'Join WhatsApp Group',
       groupNumberLabel: 'Group Contact',
+      instagramHeading: 'Official Instagram',
+      instagramFollowBtn: 'Follow on Instagram',
       contactPhonesHeading: 'Direct Phone Numbers',
       whatsappNumbersHeading: 'WhatsApp Numbers',
       emailLabel: 'Direct Email',
@@ -614,6 +627,16 @@ export const translations: Record<Lang, Translations> = {
       addWhatsappBtn: '+ Add WhatsApp Number',
       whatsappGroupsHeading: 'WhatsApp Groups',
       addGroupBtn: '+ Add WhatsApp Group',
+      instagramAccountsHeading: 'Instagram Accounts',
+      addInstagramBtn: '+ Add Instagram Account',
+      instagramNameEn: 'Account Title (English)',
+      instagramNameTa: 'Account Title (Tamil)',
+      instagramHandle: 'Instagram Handle (e.g. @mugilsounds)',
+      instagramUrl: 'Instagram Profile Link (URL)',
+      instagramDescEn: 'Description (English)',
+      instagramDescTa: 'Description (Tamil)',
+      noInstagramNotice:
+        'No Instagram account added yet. Click "Add Instagram Account" above to display your profile.',
       labelEn: 'Label (English)',
       labelTa: 'Label (Tamil)',
       phoneValue: 'Phone / Number',
@@ -890,6 +913,8 @@ export const translations: Record<Lang, Translations> = {
       whatsappGroupsHeading: 'அதிகாரப்பூர்வ வாட்ஸ்அப் குழுக்கள்',
       whatsappGroupBtn: 'வாட்ஸ்அப் குழுவில் இணையுங்கள்',
       groupNumberLabel: 'குழு தொடர்பு எண்',
+      instagramHeading: 'அதிகாரப்பூர்வ Instagram',
+      instagramFollowBtn: 'Instagram-ல் பின்தொடரவும்',
       contactPhonesHeading: 'தொலைபேசி எண்கள்',
       whatsappNumbersHeading: 'வாட்ஸ்அப் எண்கள்',
       emailLabel: 'மின்னஞ்சல்',
@@ -975,6 +1000,16 @@ export const translations: Record<Lang, Translations> = {
       addWhatsappBtn: '+ புதிய வாட்ஸ்அப் எண் சேர்',
       whatsappGroupsHeading: 'வாட்ஸ்அப் குழுக்கள்',
       addGroupBtn: '+ புதிய வாட்ஸ்அப் குழு சேர்',
+      instagramAccountsHeading: 'Instagram கணக்குகள்',
+      addInstagramBtn: '+ புதிய Instagram கணக்கு சேர்',
+      instagramNameEn: 'கணக்கு தலைப்பு (English)',
+      instagramNameTa: 'கணக்கு தலைப்பு (தமிழ்)',
+      instagramHandle: 'Instagram ஐடி (எ.கா. @mugilsounds)',
+      instagramUrl: 'Instagram இணைப்பு (URL)',
+      instagramDescEn: 'விளக்கம் (English)',
+      instagramDescTa: 'விளக்கம் (தமிழ்)',
+      noInstagramNotice:
+        'இன்னும் Instagram கணக்கு எதுவும் சேர்க்கப்படவில்லை. சேர்க்க மேலே உள்ள பொத்தானை அழுத்தவும்.',
       labelEn: 'பெயர் (English)',
       labelTa: 'பெயர் (தமிழ்)',
       phoneValue: 'தொலைபேசி / எண்',

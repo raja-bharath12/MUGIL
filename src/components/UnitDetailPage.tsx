@@ -18,7 +18,13 @@ import type {
   EquipmentUnit,
   Lang,
 } from '../types';
-import { buildTelHref, buildWhatsappUrl } from '../utils/siteApi';
+import {
+  buildInstagramUrl,
+  buildTelHref,
+  buildWhatsappUrl,
+  formatInstagramHandle,
+} from '../utils/siteApi';
+import { InstagramIcon } from './BrandMark';
 
 interface UnitDetailPageProps {
   category: CategoryOverview;
@@ -265,6 +271,34 @@ export function UnitDetailPage({
                       >
                         <MessageCircle size={15} />
                         <span>{t.contact.whatsappGroupBtn}</span>
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(business.instagramAccounts ?? []).length > 0 && (
+                <div className="contact-groups-grid">
+                  {(business.instagramAccounts ?? []).map((ig, idx) => (
+                    <div key={ig.id} className="instagram-card" style={{ padding: 14 }}>
+                      <div className="contact-group-head">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <InstagramIcon size={16} color="#f472b6" />
+                          <strong style={{ fontSize: '0.9rem' }}>{ig.name[lang]}</strong>
+                        </span>
+                        <span className="instagram-handle-badge">
+                          {formatInstagramHandle(ig.handle, ig.url)}
+                        </span>
+                      </div>
+                      <a
+                        href={buildInstagramUrl(ig.url, ig.handle)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="instagram-btn"
+                        data-testid={idx === 0 ? 'unit-instagram-link' : `unit-instagram-link-${idx}`}
+                      >
+                        <InstagramIcon size={15} color="#ffffff" />
+                        <span>{t.contact.instagramFollowBtn}</span>
                       </a>
                     </div>
                   ))}

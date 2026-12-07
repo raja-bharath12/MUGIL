@@ -475,6 +475,31 @@ export function formatWhatsappDisplay(raw: string): string {
   return digits ? `+${digits}` : raw;
 }
 
+export function buildInstagramUrl(urlOrHandle: string, fallbackHandle = ''): string {
+  const raw = urlOrHandle.trim() || fallbackHandle.trim();
+  if (!raw) return 'https://instagram.com/';
+  if (/^https?:\/\//i.test(raw)) {
+    return raw;
+  }
+  if (/instagram\.com/i.test(raw)) {
+    return `https://${raw.replace(/^\/+/, '')}`;
+  }
+  const cleanHandle = raw.replace(/^@+/, '').replace(/\s+/g, '');
+  return `https://instagram.com/${cleanHandle}`;
+}
+
+export function formatInstagramHandle(handle: string, url = ''): string {
+  const trimmed = handle.trim();
+  if (trimmed) {
+    return `@${trimmed.replace(/^@+/, '')}`;
+  }
+  const match = url.match(/instagram\.com\/([^/?#]+)/i);
+  if (match && match[1]) {
+    return `@${match[1].replace(/^@+/, '')}`;
+  }
+  return '@instagram';
+}
+
 async function sendCallbackNotificationEmail(payload: {
   ownerEmail?: string;
   userEmail: string;

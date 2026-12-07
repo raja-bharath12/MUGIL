@@ -1172,6 +1172,196 @@ export function AdminDashboard({
                 ))}
               </div>
             </section>
+
+            <section className="admin-card">
+              <div className="admin-card-head">
+                <h2 className="admin-section-title" style={{ margin: 0 }}>{t.admin.instagramAccountsHeading}</h2>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '7px 12px', fontSize: '0.82rem' }}
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      business: {
+                        ...prev.business,
+                        instagramAccounts: [
+                          ...(prev.business.instagramAccounts ?? []),
+                          {
+                            id: `ig-${Date.now()}`,
+                            name: { en: 'MUGIL SOUNDS Official', ta: 'முகில் சவுண்ட்ஸ் Instagram' },
+                            handle: '@mugilsounds',
+                            url: 'https://instagram.com/mugilsounds',
+                            description: {
+                              en: 'Follow for live event clips, soundcheck reels, and new gear drops.',
+                              ta: 'நேரடி நிகழ்ச்சி வீடியோக்கள் மற்றும் புதிய சாதனங்களைப் பார்க்க பின்தொடருங்கள்.',
+                            },
+                          },
+                        ],
+                      },
+                    }))
+                  }
+                  data-testid="admin-add-instagram-btn"
+                >
+                  <Plus size={15} />
+                  <span>{t.admin.addInstagramBtn.replace('+ ', '')}</span>
+                </button>
+              </div>
+
+              {(draft.business.instagramAccounts ?? []).length === 0 ? (
+                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--ivory-muted)' }}>
+                  {t.admin.noInstagramNotice}
+                </p>
+              ) : (
+                <div className="admin-list-stack">
+                  {(draft.business.instagramAccounts ?? []).map((ig, idx) => (
+                    <div key={ig.id} className="admin-row-box">
+                      <div className="admin-two-col">
+                        <div>
+                          <label className="admin-label">{t.admin.instagramNameEn}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={ig.name.en}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  instagramAccounts: (prev.business.instagramAccounts ?? []).map((item, i) =>
+                                    i === idx ? { ...item, name: { ...item.name, en: e.target.value } } : item
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="admin-label">{t.admin.instagramNameTa}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={ig.name.ta}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  instagramAccounts: (prev.business.instagramAccounts ?? []).map((item, i) =>
+                                    i === idx ? { ...item, name: { ...item.name, ta: e.target.value } } : item
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="admin-label">{t.admin.instagramHandle}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={ig.handle}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  instagramAccounts: (prev.business.instagramAccounts ?? []).map((item, i) =>
+                                    i === idx ? { ...item, handle: e.target.value } : item
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="admin-label">{t.admin.instagramUrl}</label>
+                          <input
+                            type="url"
+                            className="field-input"
+                            value={ig.url}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  instagramAccounts: (prev.business.instagramAccounts ?? []).map((item, i) =>
+                                    i === idx ? { ...item, url: e.target.value } : item
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="admin-label">{t.admin.instagramDescEn}</label>
+                          <input
+                            type="text"
+                            className="field-input"
+                            value={ig.description.en}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                business: {
+                                  ...prev.business,
+                                  instagramAccounts: (prev.business.instagramAccounts ?? []).map((item, i) =>
+                                    i === idx
+                                      ? { ...item, description: { ...item.description, en: e.target.value } }
+                                      : item
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="admin-label">{t.admin.instagramDescTa}</label>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <input
+                              type="text"
+                              className="field-input"
+                              value={ig.description.ta}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  business: {
+                                    ...prev.business,
+                                    instagramAccounts: (prev.business.instagramAccounts ?? []).map((item, i) =>
+                                      i === idx
+                                        ? { ...item, description: { ...item.description, ta: e.target.value } }
+                                        : item
+                                    ),
+                                  },
+                                }))
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="btn-outline"
+                              style={{ padding: '8px 10px', color: 'var(--rose)' }}
+                              onClick={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  business: {
+                                    ...prev.business,
+                                    instagramAccounts: (prev.business.instagramAccounts ?? []).filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  },
+                                }))
+                              }
+                              aria-label={t.admin.removeBtn}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         )}
 
