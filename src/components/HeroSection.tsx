@@ -2,6 +2,7 @@ import { ArrowDownRight, PhoneCall } from 'lucide-react';
 import { useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { BusinessInfo, HeroShowcaseTab, Lang } from '../types';
+import { buildTelHref } from '../utils/siteApi';
 
 interface HeroSectionProps {
   lang: Lang;
@@ -26,7 +27,7 @@ export function HeroSection({ lang, t, business, showcaseTabs }: HeroSectionProp
 
             <div className="hero-btn-row">
               <a
-                href={`tel:${primaryPhone.replace(/\s+/g, '')}`}
+                href={buildTelHref(primaryPhone)}
                 className="btn-brass"
               >
                 <PhoneCall size={17} />

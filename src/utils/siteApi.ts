@@ -441,42 +441,181 @@ export async function signOutUser(): Promise<void> {
   await signOut(auth);
 }
 
+export function buildTelHref(phone: string): string {
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  if (!cleaned) return 'tel:';
+  if (cleaned.startsWith('+')) {
+    const digits = cleaned.slice(1).replace(/\D/g, '');
+    return `tel:+${digits}`;
+  }
+  const digits = cleaned.replace(/\D/g, '');
+  if (digits.length === 10) return `tel:+91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `tel:+91${digits.slice(1)}`;
+  return `tel:+${digits}`;
+}
+
+export function buildWhatsappDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+  return digits;
+}
+
+export function buildWhatsappUrl(raw: string, text?: string): string {
+  const digits = buildWhatsappDigits(raw);
+  const base = `https://wa.me/${digits}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+export function formatWhatsappDisplay(raw: string): string {
+  const digits = buildWhatsappDigits(raw);
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  return digits ? `+${digits}` : raw;
+}
+
+async function sendCallbackNotificationEmail(payload: {
+  ownerEmail?: string;
+  userEmail: string;
+  name: string;
+  phone: string;
+  purposeLabel: string;
+  message: string;
+}): Promise<boolean> {
+  const cleanOwnerEmail = (payload.ownerEmail ?? '').trim();
+  if (!isValidEmail(cleanOwnerEmail)) {
+    return false;
+  }
+
+  try {
+    const apiRes = await withTimeout(
+      fetch('/api/callback-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ownerEmail: cleanOwnerEmail,
+          userEmail: payload.userEmail,
+          name: payload.name,
+          phone: payload.phone,
+          purposeLabel: payload.purposeLabel,
+          message: payload.message,
+        }),
+      }),
+      4500,
+      'Email API timeout'
+    );
+    if (apiRes.ok) {
+      const json = (await apiRes.json()) as { sent?: boolean };
+      if (json.sent) return true;
+    }
+  } catch {
+    // Fall back to FormSubmit
+  }
+
+  try {
+    const formRes = await withTimeout(
+      fetch(`https://formsubmit.co/ajax/${encodeURIComponent(cleanOwnerEmail)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          name: payload.name,
+          phone: payload.phone,
+          customerEmail: payload.userEmail,
+          purpose: payload.purposeLabel,
+          message: payload.message,
+          _subject: `MUGIL SOUNDS Callback Request — ${payload.name} (${payload.phone})`,
+          _replyto: payload.userEmail,
+          _template: 'table',
+          _captcha: 'false',
+        }),
+      }),
+      8000,
+      'FormSubmit timeout'
+    );
+    if (formRes.ok) {
+      const json = (await formRes.json()) as { success?: boolean | string };
+      return json.success === true || json.success === 'true';
+    }
+  } catch {
+    // Email delivery unavailable; Firestore + mailto fallback still work
+  }
+
+  return false;
+}
+
+export interface CallbackSubmitResult extends CallbackRequest {
+  emailDelivered: boolean;
+}
+
 export async function submitCallbackRequest(input: {
   userEmail: string;
   name: string;
   phone: string;
   purpose: 'sale' | 'rent' | 'both';
   message: string;
-}): Promise<CallbackRequest> {
+  ownerEmail?: string;
+  purposeLabel?: string;
+}): Promise<CallbackSubmitResult> {
   const createdAt = new Date().toISOString();
+  const baseFields = {
+    userEmail: input.userEmail,
+    name: input.name,
+    phone: input.phone,
+    purpose: input.purpose,
+    message: input.message,
+  };
 
+  let entry: CallbackRequest;
   if (isFirebaseConfigured && db && auth?.currentUser) {
-    const docRef = await addDoc(collection(db, CALLBACKS_COLLECTION), {
-      ...input,
-      userEmail: auth.currentUser.email,
-      createdAt,
-      serverTs: serverTimestamp(),
-    });
-    return {
+    const resolvedUserEmail = auth.currentUser.email ?? input.userEmail;
+    const docRef = await withTimeout(
+      addDoc(collection(db, CALLBACKS_COLLECTION), {
+        ...baseFields,
+        userEmail: resolvedUserEmail,
+        createdAt,
+        serverTs: serverTimestamp(),
+      }),
+      10000,
+      'Could not save callback request. Please check your connection.'
+    );
+    entry = {
       id: docRef.id,
-      ...input,
+      ...baseFields,
+      userEmail: resolvedUserEmail,
       createdAt,
     };
+  } else {
+    entry = {
+      id: `cb-${Date.now()}`,
+      ...baseFields,
+      createdAt,
+    };
+    try {
+      const raw = window.localStorage.getItem(PREVIEW_CALLBACKS_KEY);
+      const list = raw ? (JSON.parse(raw) as CallbackRequest[]) : [];
+      window.localStorage.setItem(PREVIEW_CALLBACKS_KEY, JSON.stringify([entry, ...list]));
+    } catch {
+      // ignore
+    }
   }
 
-  const entry: CallbackRequest = {
-    id: `cb-${Date.now()}`,
-    ...input,
-    createdAt,
+  const emailDelivered = await sendCallbackNotificationEmail({
+    ownerEmail: input.ownerEmail,
+    userEmail: entry.userEmail,
+    name: entry.name,
+    phone: entry.phone,
+    purposeLabel: input.purposeLabel ?? input.purpose,
+    message: entry.message,
+  });
+
+  return {
+    ...entry,
+    emailDelivered,
   };
-  try {
-    const raw = window.localStorage.getItem(PREVIEW_CALLBACKS_KEY);
-    const list = raw ? (JSON.parse(raw) as CallbackRequest[]) : [];
-    window.localStorage.setItem(PREVIEW_CALLBACKS_KEY, JSON.stringify([entry, ...list]));
-  } catch {
-    // ignore
-  }
-  return entry;
 }
 
 function loadPreviewCallbacks(): CallbackRequest[] {

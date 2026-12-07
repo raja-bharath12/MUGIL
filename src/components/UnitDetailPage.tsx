@@ -18,6 +18,7 @@ import type {
   EquipmentUnit,
   Lang,
 } from '../types';
+import { buildTelHref, buildWhatsappUrl } from '../utils/siteApi';
 
 interface UnitDetailPageProps {
   category: CategoryOverview;
@@ -59,9 +60,10 @@ export function UnitDetailPage({
   const primaryPhone = business.contactPhones[0]?.phone ?? '+91 98765 43210';
   const primaryWa = business.whatsappNumbers[0]?.number ?? '919876543210';
 
-  const whatsappItemUrl = `https://wa.me/${primaryWa.replace(/\D/g, '')}?text=${encodeURIComponent(
+  const whatsappItemUrl = buildWhatsappUrl(
+    primaryWa,
     `${business.brandName[lang]}\n${category.name[lang]} › ${version.name[lang]}\n${unit.label[lang]} (${unit.code})`
-  )}`;
+  );
 
   return (
     <section className="product-detail-page" aria-label={unit.label[lang]}>
@@ -191,7 +193,7 @@ export function UnitDetailPage({
               </div>
 
               <div className="detail-action-grid">
-                <a href={`tel:${primaryPhone.replace(/\s+/g, '')}`} className="btn-brass">
+                <a href={buildTelHref(primaryPhone)} className="btn-brass">
                   <PhoneCall size={16} />
                   <span>{t.detailPage.callOwnerBtn}</span>
                 </a>
@@ -225,7 +227,7 @@ export function UnitDetailPage({
                   {business.contactPhones.map((c) => (
                     <a
                       key={c.id}
-                      href={`tel:${c.phone.replace(/\s+/g, '')}`}
+                      href={buildTelHref(c.phone)}
                       className="contact-entry-row"
                       style={{ background: 'var(--bg-void)' }}
                     >

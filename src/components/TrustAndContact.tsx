@@ -17,21 +17,24 @@ import {
 import { type FormEvent, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { AuthUser, BusinessInfo, FaqItem, Lang } from '../types';
-import { submitCallbackRequest } from '../utils/siteApi';
+import {
+  buildTelHref,
+  buildWhatsappUrl,
+  formatWhatsappDisplay,
+  submitCallbackRequest,
+} from '../utils/siteApi';
 import { BrandMark } from './BrandMark';
 import type { AuthModalMode } from './LoginModal';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-function formatWhatsappDisplay(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) {
-    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
-  }
-  if (digits.length === 10) {
-    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
-  }
-  return `+${digits}`;
+interface SubmittedCallbackPreview {
+  name: string;
+  phone: string;
+  userEmail: string;
+  purposeLabel: string;
+  message: string;
+  emailDelivered: boolean;
 }
 
 interface TrustAndContactProps {
@@ -61,12 +64,15 @@ export function TrustAndContact({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedData, setSubmittedData] = useState<SubmittedCallbackPreview | null>(null);
 
   const effectiveName = name ?? authUser?.displayName ?? '';
 
   const primaryPhone = business.contactPhones[0]?.phone ?? '+91 98765 43210';
   const primaryWa = business.whatsappNumbers[0]?.number ?? '919876543210';
+
+  const getPurposeLabel = (p: 'sale' | 'rent' | 'both') =>
+    p === 'rent' ? t.contact.purposeRent : p === 'sale' ? t.contact.purposeSale : t.contact.purposeBoth;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -85,15 +91,28 @@ export function TrustAndContact({
     }
     setError('');
     setSubmitting(true);
+    const cleanName = effectiveName.trim();
+    const cleanPhone = phone.trim();
+    const cleanMessage = message.trim();
+    const purposeLabel = getPurposeLabel(purpose);
     try {
-      await submitCallbackRequest({
+      const result = await submitCallbackRequest({
         userEmail: authUser.email,
-        name: effectiveName.trim(),
-        phone: phone.trim(),
+        name: cleanName,
+        phone: cleanPhone,
         purpose,
-        message: message.trim(),
+        message: cleanMessage,
+        ownerEmail: business.email,
+        purposeLabel,
       });
-      setSubmitted(true);
+      setSubmittedData({
+        name: cleanName,
+        phone: cleanPhone,
+        userEmail: authUser.email,
+        purposeLabel,
+        message: cleanMessage,
+        emailDelivered: result.emailDelivered,
+      });
     } catch {
       setError(t.contact.errorRequired);
     } finally {
@@ -101,9 +120,26 @@ export function TrustAndContact({
     }
   };
 
-  const whatsappDirectUrl = `https://wa.me/${primaryWa.replace(/\D/g, '')}?text=${encodeURIComponent(
+  const whatsappDirectUrl = buildWhatsappUrl(
+    primaryWa,
     `${business.brandName[lang]} — ${t.contact.whatsappBtn}`
-  )}`;
+  );
+
+  const mailtoHref = submittedData
+    ? `mailto:${business.email}?subject=${encodeURIComponent(
+        `MUGIL SOUNDS Callback Request — ${submittedData.name} (${submittedData.phone})`
+      )}&body=${encodeURIComponent(
+        [
+          `Name: ${submittedData.name}`,
+          `Phone / WhatsApp: ${submittedData.phone}`,
+          `Customer Email: ${submittedData.userEmail}`,
+          `Inquiry Type: ${submittedData.purposeLabel}`,
+          '',
+          'Message:',
+          submittedData.message,
+        ].join('\n')
+      )}`
+    : '';
 
   return (
     <>
@@ -188,7 +224,7 @@ export function TrustAndContact({
             <div className="contact-panel" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               <div className="contact-actions-grid">
                 <a
-                  href={`tel:${primaryPhone.replace(/\s+/g, '')}`}
+                  href={buildTelHref(primaryPhone)}
                   className="btn-brass contact-action-btn"
                 >
                   <PhoneCall size={17} style={{ flexShrink: 0 }} />
@@ -227,7 +263,7 @@ export function TrustAndContact({
                     {business.contactPhones.map((entry) => (
                       <a
                         key={entry.id}
-                        href={`tel:${entry.phone.replace(/\s+/g, '')}`}
+                        href={buildTelHref(entry.phone)}
                         className="contact-entry-row"
                       >
                         <span className="contact-entry-label">
@@ -250,7 +286,7 @@ export function TrustAndContact({
                     {business.whatsappNumbers.map((wa) => (
                       <a
                         key={wa.id}
-                        href={`https://wa.me/${wa.number.replace(/\D/g, '')}`}
+                        href={buildWhatsappUrl(wa.number, `${business.brandName[lang]} — ${t.contact.whatsappBtn}`)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="contact-entry-row"
@@ -404,27 +440,42 @@ export function TrustAndContact({
                     </button>
                   </div>
                 </div>
-              ) : submitted ? (
-                <div style={{ textAlign: 'center', padding: '40px 16px' }}>
+              ) : submittedData ? (
+                <div style={{ textAlign: 'center', padding: '36px 16px' }}>
                   <CheckCircle2 size={44} color="#34d399" style={{ margin: '0 auto 14px' }} />
                   <h3 style={{ margin: '0 0 8px', fontFamily: 'var(--font-display)' }}>
                     {t.contact.successTitle}
                   </h3>
-                  <p style={{ margin: '0 0 20px', color: 'var(--ivory-muted)' }}>
+                  <p style={{ margin: '0 0 10px', color: 'var(--ivory-muted)' }}>
                     {t.contact.successBody}
                   </p>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    onClick={() => {
-                      setSubmitted(false);
-                      setName(null);
-                      setPhone('');
-                      setMessage('');
-                    }}
-                  >
-                    {t.contact.newMessageBtn}
-                  </button>
+                  <p style={{ margin: '0 0 20px', fontSize: '0.84rem', color: submittedData.emailDelivered ? '#34d399' : 'var(--brass-bright)' }}>
+                    {submittedData.emailDelivered
+                      ? t.contact.successMailSentNote(business.email)
+                      : t.contact.successMailFallbackNote(business.email)}
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+                    <a
+                      href={mailtoHref}
+                      className={submittedData.emailDelivered ? 'btn-outline' : 'btn-brass'}
+                      data-testid="callback-mailto-link"
+                    >
+                      <Mail size={16} />
+                      <span>{t.contact.openMailAppBtn}</span>
+                    </a>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => {
+                        setSubmittedData(null);
+                        setName(null);
+                        setPhone('');
+                        setMessage('');
+                      }}
+                    >
+                      {t.contact.newMessageBtn}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate>

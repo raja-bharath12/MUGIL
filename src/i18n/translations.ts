@@ -201,6 +201,9 @@ export interface Translations {
     submittingBtn: string;
     successTitle: string;
     successBody: string;
+    successMailSentNote: (email: string) => string;
+    successMailFallbackNote: (email: string) => string;
+    openMailAppBtn: string;
     newMessageBtn: string;
     errorRequired: string;
     errorPhone: string;
@@ -430,8 +433,8 @@ export const translations: Record<Lang, Translations> = {
       signedOutToast: 'Signed out successfully',
     },
     hero: {
-      locationLabel: 'TAMIL NADU • SHOWROOM SALES & STAGE RENTALS',
-      headline: 'Built for Crystal Vocals, Heavy Bass & Precision Stage Light.',
+      locationLabel: 'TAMIL NADU • SALES & RENTALS',
+      headline: 'Built for Crystal Vocals, Heavy Bass & Precision Lighting.',
       subline:
         'At MUGIL SOUNDS, every speaker cabinet, touring amplifier, and DMX fixture is soundchecked in person before sale or dispatch. Speak directly with the owner for honest guidance and tailored pricing.',
       primaryCta: 'Contact Owner Directly',
@@ -549,6 +552,10 @@ export const translations: Record<Lang, Translations> = {
       successTitle: 'Callback Request Sent',
       successBody:
         'Thank you for reaching out to MUGIL SOUNDS. Your request has been delivered to the owner, who will contact you shortly.',
+      successMailSentNote: (email) => `Email copy dispatched to ${email}.`,
+      successMailFallbackNote: (email) =>
+        `Saved in the owner dashboard. You can also send a direct email copy to ${email} below.`,
+      openMailAppBtn: 'Send via Email App',
       newMessageBtn: 'Send Another Message',
       errorRequired: 'Please enter your name and details.',
       errorPhone: 'Please enter a valid 10-digit mobile number.',
@@ -781,8 +788,8 @@ export const translations: Record<Lang, Translations> = {
       signedOutToast: 'வெற்றிகரமாக வெளியேறிவிட்டீர்கள்',
     },
     hero: {
-      locationLabel: 'தமிழ்நாடு • கடை விற்பனை & மேடை வாடகை',
-      headline: 'தெளிவான குரல், அதிரும் பேஸ் & பிரம்மாண்ட மேடை ஒளி அமைப்பு.',
+      locationLabel: 'தமிழ்நாடு • விற்பனை & வாடகை',
+      headline: 'தெளிவான குரல், அதிரும் பேஸ் & பிரம்மாண்ட ஒளி அமைப்பு.',
       subline:
         'முகில் சவுண்ட்ஸில் ஒவ்வொரு ஸ்பீக்கர், ஆம்ப்ளிஃபையர் மற்றும் மேடை விளக்கும் நேரில் சோதனை செய்யப்பட்ட பின்னரே வழங்கப்படுகிறது. சரியான விலை மற்றும் ஆலோசனைக்கு உரிமையாளரை நேரடியாகத் தொடர்பு கொள்ளுங்கள்.',
       primaryCta: 'உரிமையாளரைத் தொடர்பு கொள்ள',
@@ -900,6 +907,10 @@ export const translations: Record<Lang, Translations> = {
       successTitle: 'உங்கள் தகவல் உரிமையாளருக்குச் சென்றது',
       successBody:
         'முகில் சவுண்ட்ஸை தொடர்பு கொண்டமைக்கு நன்றி. எங்கள் உரிமையாளர் விரைவில் உங்களைத் தொடர்பு கொண்டு விலையும் இருப்பையும் தெரிவிப்பார்.',
+      successMailSentNote: (email) => `${email} முகவரிக்கு மின்னஞ்சல் நகலும் அனுப்பப்பட்டது.`,
+      successMailFallbackNote: (email) =>
+        `உரிமையாளர் பலகையில் சேமிக்கப்பட்டது. கீழே ${email} முகவரிக்கு நேரடி மின்னஞ்சலும் அனுப்பலாம்.`,
+      openMailAppBtn: 'மின்னஞ்சல் ஆப் மூலம் அனுப்ப',
       newMessageBtn: 'மற்றொரு தகவல் அனுப்ப',
       errorRequired: 'தயவுசெய்து உங்கள் பெயரையும் விவரங்களையும் உள்ளிடவும்.',
       errorPhone: 'சரியான 10 இலக்க கைபேசி எண்ணை உள்ளிடவும்.',
