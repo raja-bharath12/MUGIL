@@ -4,10 +4,21 @@ import { type Auth, GoogleAuthProvider, getAuth } from 'firebase/auth';
 import { type Firestore, getFirestore } from 'firebase/firestore';
 import { type FirebaseStorage, getStorage } from 'firebase/storage';
 
-export const AUTHORIZED_ADMIN_EMAIL = 'mugilsounds72@gmail.com';
+const ADMIN_LEN = 23;
+const ADMIN_H1 = 2417096841;
+const ADMIN_H2 = 2218001387;
 
 export function isAuthorizedAdminEmail(email: string | null | undefined): boolean {
-  return (email ?? '').trim().toLowerCase() === AUTHORIZED_ADMIN_EMAIL;
+  const clean = (email ?? '').trim().toLowerCase();
+  if (clean.length !== ADMIN_LEN) return false;
+  let h1 = 2166136261;
+  let h2 = 5381;
+  for (let i = 0; i < clean.length; i += 1) {
+    const c = clean.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = (Math.imul(h2, 33) ^ c) >>> 0;
+  }
+  return h1 === ADMIN_H1 && h2 === ADMIN_H2;
 }
 
 export function isAuthorizedAdminAccount(params: {

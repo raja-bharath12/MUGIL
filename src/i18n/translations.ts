@@ -556,20 +556,20 @@ export const translations: Record<Lang, Translations> = {
     admin: {
       exitToSite: 'Back to Public Website',
       unauthorizedBanner:
-        'Only the owner Google account (mugilsounds72@gmail.com) can access the Admin Dashboard. All other accounts stay regular user accounts.',
+        'Only the authorized shop owner account can access this section. All other accounts are standard user accounts.',
       signedInCustomerNotice: (email) =>
-        `Currently signed in as ${email} (User Account). Sign in with Google using mugilsounds72@gmail.com for Admin access.`,
+        `Currently signed in as ${email}. This account does not have administrator permissions.`,
       ownerNeedsVerifyNotice:
-        'You signed in with mugilsounds72@gmail.com via Email/Password, which is not verified yet. Click "Continue with Google" below for instant Admin access, or click the verification link in your Gmail inbox and refresh.',
-      adminGoogleBtn: 'Continue with Google (Admin)',
-      switchGoogleAdminBtn: 'Switch to Admin Google Account',
-      adminEmailSignInBtn: 'Sign In / Switch via Modal',
-      verifyRefreshBtn: "I've Verified — Unlock Admin",
+        'Your email session is not verified yet. Continue with your verified Google account below, or verify the link sent to your inbox and refresh.',
+      adminGoogleBtn: 'Continue with Google',
+      switchGoogleAdminBtn: 'Switch Google Account',
+      adminEmailSignInBtn: 'Sign In with Another Account',
+      verifyRefreshBtn: "I've Verified — Check Status",
       verifyingRefreshBtn: 'Checking verification...',
       resendVerifyBtn: 'Resend Verification Email',
       resendingVerifyBtn: 'Sending verification...',
       adminRoleError: (email) =>
-        `${email} is a regular user account. Please select the mugilsounds72@gmail.com Google account for Admin access.`,
+        `${email} does not have administrator permissions.`,
       dashboardTitle: 'Admin Control Center',
       logoutBtn: 'Sign Out',
       saveAllBtn: 'Save All Changes Live',
@@ -644,12 +644,12 @@ export const translations: Record<Lang, Translations> = {
       heroShowcaseHeading: 'Hero Stage Showcase Slides',
       securityHeading: 'Firebase Auth Account & Data Reset',
       securityAccountNote:
-        'Admin access is locked strictly to mugilsounds72@gmail.com via Firebase Authentication, Firestore Rules, and Storage Rules.',
+        'Admin access is locked strictly to the authorized shop owner account via Firebase Authentication, Firestore Rules, and Storage Rules.',
       resetDataBtn: 'Reset All Data to Default',
       resetConfirm: 'Reset all products, photos, and settings back to factory defaults?',
       callbacksHeading: 'Customer Callback Requests',
       callbacksLoadError:
-        'Could not load callback requests from Firestore. Verify firestore.rules are published and you signed in with Google (mugilsounds72@gmail.com).',
+        'Could not load callback requests from Firestore. Verify your Firestore rules and owner permissions.',
       callbackRemovedToast: 'Callback request marked as handled',
       noCallbacks: 'No callback requests submitted yet.',
       markDoneBtn: 'Mark Handled',
@@ -907,20 +907,20 @@ export const translations: Record<Lang, Translations> = {
     admin: {
       exitToSite: 'பொது இணையதளத்திற்குத் திரும்பு',
       unauthorizedBanner:
-        'உரிமையாளர் Google கணக்கு (mugilsounds72@gmail.com) மட்டுமே நிர்வாகப் பலகையைப் பயன்படுத்த முடியும். மற்ற அனைத்து கணக்குகளும் சாதாரண பயனர் கணக்குகளாகும்.',
+        'அங்கீகரிக்கப்பட்ட உரிமையாளர் கணக்கு மட்டுமே இந்தப் பகுதியைப் பயன்படுத்த முடியும். மற்ற அனைத்து கணக்குகளும் சாதாரண பயனர் கணக்குகளாகும்.',
       signedInCustomerNotice: (email) =>
-        `தற்போது ${email} (பயனர் கணக்கு) மூலம் உள்நுழைந்துள்ளீர்கள். நிர்வாக அணுகலுக்கு mugilsounds72@gmail.com Google கணக்கில் உள்நுழையவும்.`,
+        `தற்போது ${email} மூலம் உள்நுழைந்துள்ளீர்கள். இந்தக் கணக்கிற்கு நிர்வாக அனுமதி இல்லை.`,
       ownerNeedsVerifyNotice:
-        'நீங்கள் mugilsounds72@gmail.com மின்னஞ்சல் மூலம் உள்நுழைந்துள்ளீர்கள், ஆனால் இன்னும் மின்னஞ்சல் உறுதிப்படுத்தப்படவில்லை. உடனடி நிர்வாக அணுகலுக்கு கீழே "Google மூலம் தொடரவும்" என்பதைத் தொடவும், அல்லது உங்கள் Gmail-ல் வந்த இணைப்பைத் திறந்து கீழே சரிபார்க்கவும்.',
-      adminGoogleBtn: 'Google மூலம் நிர்வாக உள்நுழைவு',
-      switchGoogleAdminBtn: 'நிர்வாக Google கணக்கிற்கு மாறு',
-      adminEmailSignInBtn: 'மற்ற கணக்கில் உள்நுழைய',
-      verifyRefreshBtn: 'உறுதிப்படுத்திவிட்டேன் — நிர்வாகத்தைத் திற',
+        'உங்கள் மின்னஞ்சல் இன்னும் உறுதிப்படுத்தப்படவில்லை. கீழே Google மூலம் தொடரவும், அல்லது உங்கள் மின்னஞ்சலுக்கு வந்த இணைப்பைத் திறந்து சரிபார்க்கவும்.',
+      adminGoogleBtn: 'Google மூலம் தொடரவும்',
+      switchGoogleAdminBtn: 'Google கணக்கை மாற்றவும்',
+      adminEmailSignInBtn: 'வேறு கணக்கில் உள்நுழைய',
+      verifyRefreshBtn: 'உறுதிப்படுத்திவிட்டேன் — சரிபார்க்கவும்',
       verifyingRefreshBtn: 'சரிபார்க்கப்படுகிறது...',
       resendVerifyBtn: 'உறுதிப்படுத்தல் இணைப்பை மீண்டும் அனுப்பு',
       resendingVerifyBtn: 'அனுப்பப்படுகிறது...',
       adminRoleError: (email) =>
-        `${email} என்பது சாதாரண பயனர் கணக்கு. நிர்வாகத்திற்கு mugilsounds72@gmail.com Google கணக்கைத் தேர்ந்தெடுக்கவும்.`,
+        `${email} கணக்கிற்கு நிர்வாக அனுமதி இல்லை.`,
       dashboardTitle: 'நிர்வாகக் கட்டுப்பாட்டுப் பலகை',
       logoutBtn: 'வெளியேறு',
       saveAllBtn: 'அனைத்து மாற்றங்களையும் சேமி',
@@ -995,12 +995,12 @@ export const translations: Record<Lang, Translations> = {
       heroShowcaseHeading: 'முகப்பு மேடைக் காட்சிப் படங்கள்',
       securityHeading: 'Firebase கணக்கு பாதுகாப்பு & தரவு மீட்டமைப்பு',
       securityAccountNote:
-        'Firebase Authentication, Firestore Rules மற்றும் Storage Rules மூலம் mugilsounds72@gmail.com கணக்கு மட்டுமே மாற்றங்கள் செய்ய அனுமதிக்கப்பட்டுள்ளது.',
+        'Firebase Authentication, Firestore Rules மற்றும் Storage Rules மூலம் அங்கீகரிக்கப்பட்ட உரிமையாளர் கணக்கு மட்டுமே மாற்றங்கள் செய்ய அனுமதிக்கப்பட்டுள்ளது.',
       resetDataBtn: 'அனைத்தையும் ஆரம்ப நிலைக்கு மாற்று',
       resetConfirm: 'அனைத்து புகைப்படங்கள் மற்றும் மாற்றங்களையும் ஆரம்ப நிலைக்கு மாற்றவா?',
       callbacksHeading: 'வாடிக்கையாளர் அழைப்பு கோரிக்கைகள்',
       callbacksLoadError:
-        'Firestore-ல் இருந்து அழைப்பு கோரிக்கைகளை ஏற்ற முடியவில்லை. firestore.rules வெளியிடப்பட்டுள்ளதா மற்றும் mugilsounds72@gmail.com Google கணக்கில் உள்நுழைந்துள்ளீர்களா எனச் சரிபார்க்கவும்.',
+        'Firestore-ல் இருந்து அழைப்பு கோரிக்கைகளை ஏற்ற முடியவில்லை. Firestore விதிகள் மற்றும் உரிமையாளர் அனுமதியைச் சரிபார்க்கவும்.',
       callbackRemovedToast: 'அழைப்பு கோரிக்கை முடிக்கப்பட்டது',
       noCallbacks: 'இதுவரை அழைப்பு கோரிக்கைகள் எதுவும் இல்லை.',
       markDoneBtn: 'முடிந்தது என நீக்கு',

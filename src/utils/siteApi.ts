@@ -463,7 +463,7 @@ function formatAdminFirebaseError(err: unknown, fallback: string): Error {
       : '';
   if (code === 'permission-denied' || code === 'storage/unauthorized') {
     return new Error(
-      'Permission denied by Firebase Rules. Sign in with Google (mugilsounds72@gmail.com) and verify firestore.rules / storage.rules are published.'
+      'Permission denied by Firebase Rules. Sign in with the authorized owner account and verify firestore.rules / storage.rules are published.'
     );
   }
   if (err instanceof Error && err.message) {
