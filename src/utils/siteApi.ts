@@ -14,6 +14,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   orderBy,
@@ -40,7 +41,97 @@ const PREVIEW_CALLBACKS_KEY = 'mugil_sounds_preview_callbacks_v1';
 const ALLOWED_MIME = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
 const SITE_COLLECTION = 'siteConfig';
 const SITE_DOC_ID = 'public';
+const SITE_IMAGES_COLLECTION = 'siteImages';
+const FSIMG_PREFIX = 'fsimg://';
+const MAX_INLINE_DOC_BYTES = 950_000;
+const USE_FIREBASE_STORAGE = import.meta.env.VITE_ENABLE_FIREBASE_STORAGE === 'true';
 const CALLBACKS_COLLECTION = 'callbackRequests';
+
+const imageDataUrlCache = new Map<string, string>();
+const savedImageIds = new Set<string>();
+
+function hashStringPair(value: string): string {
+  let h1 = 2166136261;
+  let h2 = 5381;
+  for (let i = 0; i < value.length; i += 1) {
+    const c = value.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = (Math.imul(h2, 33) ^ c) >>> 0;
+  }
+  return `img-${h1.toString(36)}-${h2.toString(36)}-${value.length.toString(36)}`;
+}
+
+function transformStringsDeep(value: unknown, mapper: (str: string) => string): unknown {
+  if (typeof value === 'string') {
+    return mapper(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => transformStringsDeep(item, mapper));
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = transformStringsDeep(v, mapper);
+    }
+    return out;
+  }
+  return value;
+}
+
+function collectStringsDeep(value: unknown, predicate: (str: string) => boolean, out: Set<string>): void {
+  if (typeof value === 'string') {
+    if (predicate(value)) out.add(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectStringsDeep(item, predicate, out);
+    }
+    return;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const v of Object.values(value)) {
+      collectStringsDeep(v, predicate, out);
+    }
+  }
+}
+
+async function hydrateSiteDataImages(raw: SiteData): Promise<SiteData> {
+  if (!db) return raw;
+  const refs = new Set<string>();
+  collectStringsDeep(raw, (s) => s.startsWith(FSIMG_PREFIX), refs);
+  if (refs.size === 0) return raw;
+
+  const missingIds = Array.from(refs)
+    .map((r) => r.slice(FSIMG_PREFIX.length))
+    .filter((id) => id && !imageDataUrlCache.has(id));
+
+  if (missingIds.length > 0) {
+    const firestoreDb = db;
+    await Promise.all(
+      missingIds.map(async (id) => {
+        try {
+          const snap = await getDoc(doc(firestoreDb, SITE_IMAGES_COLLECTION, id));
+          if (snap.exists()) {
+            const dataUrl = snap.data()?.dataUrl;
+            if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+              imageDataUrlCache.set(id, dataUrl);
+              savedImageIds.add(id);
+            }
+          }
+        } catch {
+          // ignore individual image fetch failure
+        }
+      })
+    );
+  }
+
+  return transformStringsDeep(raw, (str) => {
+    if (!str.startsWith(FSIMG_PREFIX)) return str;
+    const id = str.slice(FSIMG_PREFIX.length);
+    return imageDataUrlCache.get(id) ?? str;
+  }) as SiteData;
+}
 
 function loadCachedSiteData(): SiteData {
   try {
@@ -68,14 +159,24 @@ export function subscribeToSiteData(
     return () => {};
   }
 
+  let snapshotSeq = 0;
   const docRef = doc(db, SITE_COLLECTION, SITE_DOC_ID);
   const unsubscribe = onSnapshot(
     docRef,
     (snapshot) => {
+      const seq = ++snapshotSeq;
       if (snapshot.exists()) {
-        const data = snapshot.data() as SiteData;
-        saveCachedSiteData(data);
-        onData(data);
+        const rawData = snapshot.data() as SiteData;
+        void hydrateSiteDataImages(rawData)
+          .then((hydrated) => {
+            if (seq !== snapshotSeq) return;
+            saveCachedSiteData(hydrated);
+            onData(hydrated);
+          })
+          .catch(() => {
+            if (seq !== snapshotSeq) return;
+            onData(loadCachedSiteData());
+          });
       } else {
         onData(loadCachedSiteData());
       }
@@ -495,6 +596,125 @@ function formatAdminFirebaseError(err: unknown, fallback: string): Error {
   return new Error(fallback);
 }
 
+async function offloadDataImagesToFirestore(data: SiteData): Promise<SiteData> {
+  if (!db) return data;
+  const dataUrls = new Set<string>();
+  collectStringsDeep(data, (s) => s.startsWith('data:image/'), dataUrls);
+  if (dataUrls.size === 0) return data;
+
+  const firestoreDb = db;
+  const urlToRef = new Map<string, string>();
+  let collectionDenied = false;
+
+  for (const dataUrl of dataUrls) {
+    const id = hashStringPair(dataUrl);
+    imageDataUrlCache.set(id, dataUrl);
+    if (savedImageIds.has(id)) {
+      urlToRef.set(dataUrl, `${FSIMG_PREFIX}${id}`);
+      continue;
+    }
+    if (collectionDenied) continue;
+
+    try {
+      await withTimeout(
+        setDoc(doc(firestoreDb, SITE_IMAGES_COLLECTION, id), {
+          dataUrl,
+          updatedAt: serverTimestamp(),
+        }),
+        8000,
+        'Image upload timed out.'
+      );
+      savedImageIds.add(id);
+      urlToRef.set(dataUrl, `${FSIMG_PREFIX}${id}`);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'permission-denied') {
+        collectionDenied = true;
+      }
+    }
+  }
+
+  if (urlToRef.size === 0) {
+    return data;
+  }
+
+  return transformStringsDeep(data, (str) => urlToRef.get(str) ?? str) as SiteData;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function encodeCanvasCompact(
+  canvas: HTMLCanvasElement,
+  preferredQualities: number[]
+): string {
+  for (const quality of preferredQualities) {
+    const webp = canvas.toDataURL('image/webp', quality);
+    if (webp.startsWith('data:image/webp') && webp.length <= 135_000) {
+      return webp;
+    }
+    const jpeg = canvas.toDataURL('image/jpeg', quality);
+    if (jpeg.length <= 135_000) {
+      return jpeg;
+    }
+  }
+  const fallbackWebp = canvas.toDataURL('image/webp', 0.5);
+  return fallbackWebp.startsWith('data:image/webp')
+    ? fallbackWebp
+    : canvas.toDataURL('image/jpeg', 0.55);
+}
+
+async function compressImageToDataUrl(file: File): Promise<string> {
+  if (file.size <= 40 * 1024) {
+    return await readFileAsDataUrl(file);
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to decode image file'));
+      el.src = objectUrl;
+    });
+
+    const renderScaled = (maxDim: number, qualities: number[]) => {
+      const maxSide = Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height, 1);
+      const scale = Math.min(1, maxDim / maxSide);
+      const width = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+      const height = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Canvas 2D context unavailable');
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      return encodeCanvasCompact(canvas, qualities);
+    };
+
+    const firstPass = renderScaled(960, [0.8, 0.68, 0.56, 0.45]);
+    if (firstPass.length <= 145_000) {
+      return firstPass;
+    }
+    return renderScaled(720, [0.65, 0.52, 0.42]);
+  } catch {
+    return await readFileAsDataUrl(file);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function adminSaveSiteData(data: SiteData): Promise<SiteData> {
   const sanitized = stripUndefinedDeep(data);
   if (isFirebaseConfigured && db && auth) {
@@ -502,9 +722,17 @@ export async function adminSaveSiteData(data: SiteData): Promise<SiteData> {
       throw new Error('UNAUTHORIZED_ACCOUNT');
     }
     try {
+      const payloadForFirestore = await offloadDataImagesToFirestore(sanitized);
+      const encodedBytes = new TextEncoder().encode(JSON.stringify(payloadForFirestore)).length;
+      if (encodedBytes > MAX_INLINE_DOC_BYTES) {
+        throw new Error(
+          'Too much inline image data for a single Firestore document (1 MB limit). Add the siteImages rule in Firebase Console -> Firestore Rules to store unlimited photos for free, or use image URLs.'
+        );
+      }
+
       await withTimeout(
         setDoc(doc(db, SITE_COLLECTION, SITE_DOC_ID), {
-          ...sanitized,
+          ...payloadForFirestore,
           updatedAt: serverTimestamp(),
         }),
         12000,
@@ -525,11 +753,11 @@ export async function adminUploadImage(
   if (!ALLOWED_MIME.has(file.type.toLowerCase())) {
     throw new Error('Only PNG, JPG, or WEBP images are supported');
   }
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error('Image must be smaller than 10 MB');
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Image must be smaller than 15 MB');
   }
 
-  if (isFirebaseConfigured && storage && auth) {
+  if (USE_FIREBASE_STORAGE && isFirebaseConfigured && storage && auth) {
     if (!isCurrentFirebaseUserAdmin()) {
       throw new Error('UNAUTHORIZED_ACCOUNT');
     }
@@ -551,12 +779,11 @@ export async function adminUploadImage(
     }
   }
 
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read image file'));
-    reader.readAsDataURL(file);
-  });
+  if (isFirebaseConfigured && auth && !isCurrentFirebaseUserAdmin()) {
+    throw new Error('UNAUTHORIZED_ACCOUNT');
+  }
+
+  return await compressImageToDataUrl(file);
 }
 
 export async function adminResetSiteData(): Promise<SiteData> {
