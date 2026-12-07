@@ -29,6 +29,9 @@ export interface Translations {
     unverifiedBadge: string;
     resendVerificationBtn: string;
     resendingVerificationBtn: string;
+    checkVerificationBtn: string;
+    checkingVerificationBtn: string;
+    unlockAdminBtn: string;
     roleAdminBadge: string;
     roleCustomerBadge: string;
   };
@@ -102,6 +105,8 @@ export interface Translations {
     signedUpToast: (email: string) => string;
     verificationSentToast: (email: string) => string;
     verificationFailedToast: string;
+    verificationUnlockedToast: string;
+    verificationStillPendingToast: string;
     signedOutToast: string;
   };
   hero: {
@@ -204,9 +209,14 @@ export interface Translations {
     exitToSite: string;
     unauthorizedBanner: string;
     signedInCustomerNotice: (email: string) => string;
+    ownerNeedsVerifyNotice: string;
     adminGoogleBtn: string;
     switchGoogleAdminBtn: string;
     adminEmailSignInBtn: string;
+    verifyRefreshBtn: string;
+    verifyingRefreshBtn: string;
+    resendVerifyBtn: string;
+    resendingVerifyBtn: string;
     adminRoleError: (email: string) => string;
     dashboardTitle: string;
     logoutBtn: string;
@@ -330,6 +340,9 @@ export const translations: Record<Lang, Translations> = {
       unverifiedBadge: 'Email Not Verified',
       resendVerificationBtn: 'Resend verification email',
       resendingVerificationBtn: 'Sending verification...',
+      checkVerificationBtn: "I've verified — Check status",
+      checkingVerificationBtn: 'Checking status...',
+      unlockAdminBtn: 'Unlock Admin Panel',
       roleAdminBadge: 'Owner Admin',
       roleCustomerBadge: 'Customer Account',
     },
@@ -412,6 +425,8 @@ export const translations: Record<Lang, Translations> = {
       signedUpToast: (email) => `Account created! Verification link sent to ${email}`,
       verificationSentToast: (email) => `Verification email sent to ${email}`,
       verificationFailedToast: 'Could not send verification email right now. Please try again shortly.',
+      verificationUnlockedToast: 'Email verified! Admin Dashboard unlocked.',
+      verificationStillPendingToast: 'Email is still not verified yet. Open the link in your Gmail inbox or use Continue with Google.',
       signedOutToast: 'Signed out successfully',
     },
     hero: {
@@ -544,9 +559,15 @@ export const translations: Record<Lang, Translations> = {
         'Only the owner Google account (mugilsounds72@gmail.com) can access the Admin Dashboard. All other accounts stay regular user accounts.',
       signedInCustomerNotice: (email) =>
         `Currently signed in as ${email} (User Account). Sign in with Google using mugilsounds72@gmail.com for Admin access.`,
+      ownerNeedsVerifyNotice:
+        'You signed in with mugilsounds72@gmail.com via Email/Password, which is not verified yet. Click "Continue with Google" below for instant Admin access, or click the verification link in your Gmail inbox and refresh.',
       adminGoogleBtn: 'Continue with Google (Admin)',
       switchGoogleAdminBtn: 'Switch to Admin Google Account',
       adminEmailSignInBtn: 'Sign In / Switch via Modal',
+      verifyRefreshBtn: "I've Verified — Unlock Admin",
+      verifyingRefreshBtn: 'Checking verification...',
+      resendVerifyBtn: 'Resend Verification Email',
+      resendingVerifyBtn: 'Sending verification...',
       adminRoleError: (email) =>
         `${email} is a regular user account. Please select the mugilsounds72@gmail.com Google account for Admin access.`,
       dashboardTitle: 'Admin Control Center',
@@ -672,6 +693,9 @@ export const translations: Record<Lang, Translations> = {
       unverifiedBadge: 'மின்னஞ்சல் உறுதிப்படுத்தப்படவில்லை',
       resendVerificationBtn: 'உறுதிப்படுத்தல் இணைப்பை மீண்டும் அனுப்பு',
       resendingVerificationBtn: 'அனுப்பப்படுகிறது...',
+      checkVerificationBtn: 'உறுதிப்படுத்திவிட்டேன் — சரிபார்க்கவும்',
+      checkingVerificationBtn: 'சரிபார்க்கப்படுகிறது...',
+      unlockAdminBtn: 'நிர்வாகப் பலகையைத் திற',
       roleAdminBadge: 'உரிமையாளர் நிர்வாகி',
       roleCustomerBadge: 'வாடிக்கையாளர் கணக்கு',
     },
@@ -752,6 +776,8 @@ export const translations: Record<Lang, Translations> = {
       signedUpToast: (email) => `கணக்கு உருவாக்கப்பட்டது! ${email} க்கு உறுதிப்படுத்தல் இணைப்பு அனுப்பப்பட்டது`,
       verificationSentToast: (email) => `${email} க்கு உறுதிப்படுத்தல் மின்னஞ்சல் அனுப்பப்பட்டது`,
       verificationFailedToast: 'இப்போது உறுதிப்படுத்தல் மின்னஞ்சல் அனுப்ப முடியவில்லை. சற்று கழித்து முயற்சிக்கவும்.',
+      verificationUnlockedToast: 'மின்னஞ்சல் உறுதிசெய்யப்பட்டது! நிர்வாகப் பலகை திறக்கப்பட்டது.',
+      verificationStillPendingToast: 'மின்னஞ்சல் இன்னும் உறுதிப்படுத்தப்படவில்லை. Gmail இணைப்பைத் திறக்கவும் அல்லது Google மூலம் உள்நுழையவும்.',
       signedOutToast: 'வெற்றிகரமாக வெளியேறிவிட்டீர்கள்',
     },
     hero: {
@@ -884,9 +910,15 @@ export const translations: Record<Lang, Translations> = {
         'உரிமையாளர் Google கணக்கு (mugilsounds72@gmail.com) மட்டுமே நிர்வாகப் பலகையைப் பயன்படுத்த முடியும். மற்ற அனைத்து கணக்குகளும் சாதாரண பயனர் கணக்குகளாகும்.',
       signedInCustomerNotice: (email) =>
         `தற்போது ${email} (பயனர் கணக்கு) மூலம் உள்நுழைந்துள்ளீர்கள். நிர்வாக அணுகலுக்கு mugilsounds72@gmail.com Google கணக்கில் உள்நுழையவும்.`,
+      ownerNeedsVerifyNotice:
+        'நீங்கள் mugilsounds72@gmail.com மின்னஞ்சல் மூலம் உள்நுழைந்துள்ளீர்கள், ஆனால் இன்னும் மின்னஞ்சல் உறுதிப்படுத்தப்படவில்லை. உடனடி நிர்வாக அணுகலுக்கு கீழே "Google மூலம் தொடரவும்" என்பதைத் தொடவும், அல்லது உங்கள் Gmail-ல் வந்த இணைப்பைத் திறந்து கீழே சரிபார்க்கவும்.',
       adminGoogleBtn: 'Google மூலம் நிர்வாக உள்நுழைவு',
       switchGoogleAdminBtn: 'நிர்வாக Google கணக்கிற்கு மாறு',
       adminEmailSignInBtn: 'மற்ற கணக்கில் உள்நுழைய',
+      verifyRefreshBtn: 'உறுதிப்படுத்திவிட்டேன் — நிர்வாகத்தைத் திற',
+      verifyingRefreshBtn: 'சரிபார்க்கப்படுகிறது...',
+      resendVerifyBtn: 'உறுதிப்படுத்தல் இணைப்பை மீண்டும் அனுப்பு',
+      resendingVerifyBtn: 'அனுப்பப்படுகிறது...',
       adminRoleError: (email) =>
         `${email} என்பது சாதாரண பயனர் கணக்கு. நிர்வாகத்திற்கு mugilsounds72@gmail.com Google கணக்கைத் தேர்ந்தெடுக்கவும்.`,
       dashboardTitle: 'நிர்வாகக் கட்டுப்பாட்டுப் பலகை',

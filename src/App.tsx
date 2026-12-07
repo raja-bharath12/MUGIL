@@ -12,6 +12,7 @@ import { UnitDetailPage } from './components/UnitDetailPage';
 import { VersionUnitsPage } from './components/VersionUnitsPage';
 import { DEFAULT_SITE_DATA } from './data/defaultSiteData';
 import { translations } from './i18n/translations';
+import { isAuthorizedAdminEmail } from './lib/firebase';
 import type {
   AuthUser,
   EquipmentCategory,
@@ -21,6 +22,7 @@ import type {
   SiteData,
 } from './types';
 import {
+  refreshCurrentAuthUser,
   resendVerificationEmail,
   signOutUser,
   subscribeToAuthUser,
@@ -169,7 +171,7 @@ export function App() {
     } else {
       showToast(t.auth.signedInToast(user.displayName || user.email));
     }
-    if (user.isAdmin && !route.isAdmin) {
+    if ((user.isAdmin || isAuthorizedAdminEmail(user.email)) && !route.isAdmin) {
       pushRoute('#admin', { isAdmin: true, categoryId: null, versionId: null, unitId: null });
     }
   };
@@ -183,6 +185,51 @@ export function App() {
       showToast(t.auth.verificationFailedToast);
     }
   };
+
+  const handleRefreshVerification = async (silent = false) => {
+    try {
+      const refreshed = await refreshCurrentAuthUser();
+      if (!refreshed) return;
+      setAuthUser(refreshed);
+      if (refreshed.isAdmin) {
+        showToast(t.auth.verificationUnlockedToast);
+        if (!route.isAdmin) {
+          pushRoute('#admin', { isAdmin: true, categoryId: null, versionId: null, unitId: null });
+        }
+      } else if (!silent) {
+        showToast(t.auth.verificationStillPendingToast);
+      }
+    } catch {
+      if (!silent) {
+        showToast(t.auth.verificationStillPendingToast);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!authUser || authUser.isAdmin || !isAuthorizedAdminEmail(authUser.email)) {
+      return;
+    }
+    const syncOnReturn = () => {
+      if (document.visibilityState === 'hidden') return;
+      void refreshCurrentAuthUser()
+        .then((refreshed) => {
+          if (refreshed && refreshed.isAdmin) {
+            setAuthUser(refreshed);
+            setToastMsg(translations[lang ?? 'en'].auth.verificationUnlockedToast);
+            setRoute({ isAdmin: true, categoryId: null, versionId: null, unitId: null });
+            window.history.pushState(null, '', '#admin');
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('focus', syncOnReturn);
+    document.addEventListener('visibilitychange', syncOnReturn);
+    return () => {
+      window.removeEventListener('focus', syncOnReturn);
+      document.removeEventListener('visibilitychange', syncOnReturn);
+    };
+  }, [authUser, lang]);
 
   const handleSignOut = async () => {
     await signOutUser();
@@ -222,6 +269,8 @@ export function App() {
           onUpdateSiteData={(next) => setSiteData(normalizeSiteData(next))}
           onOpenLogin={() => openLoginModal('signin')}
           onAuthenticated={(user) => handleAuthenticated(user, { isNewRegistration: false })}
+          onResendVerification={handleResendVerification}
+          onRefreshVerification={() => handleRefreshVerification(false)}
           onSignOut={handleSignOut}
           onExit={() =>
             pushRoute('#home', { isAdmin: false, categoryId: null, versionId: null, unitId: null })
@@ -269,6 +318,7 @@ export function App() {
           pushRoute('#admin', { isAdmin: true, categoryId: null, versionId: null, unitId: null })
         }
         onResendVerification={handleResendVerification}
+        onRefreshVerification={() => handleRefreshVerification(false)}
         onReopenGateway={() => setLang(null)}
         onNavigateSection={handleNavigateSection}
       />

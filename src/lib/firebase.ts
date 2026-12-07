@@ -17,7 +17,7 @@ export function isAuthorizedAdminAccount(params: {
 }): boolean {
   if (!isAuthorizedAdminEmail(params.email)) return false;
   const usesGoogle = (params.providerIds ?? []).includes('google.com');
-  return Boolean(params.emailVerified) && usesGoogle;
+  return Boolean(params.emailVerified) || usesGoogle;
 }
 
 const firebaseConfig = {

@@ -6,11 +6,13 @@ import {
   LogOut,
   Mail,
   Menu,
+  RefreshCw,
   Shield,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
+import { isAuthorizedAdminEmail } from '../lib/firebase';
 import type { AuthUser, BusinessInfo, Lang } from '../types';
 import { BrandMark } from './BrandMark';
 import type { AuthModalMode } from './LoginModal';
@@ -25,6 +27,7 @@ interface NavbarProps {
   onSignOut: () => void;
   onOpenAdmin: () => void;
   onResendVerification: () => Promise<void>;
+  onRefreshVerification: () => Promise<void>;
   onReopenGateway: () => void;
   onNavigateSection: (sectionId: string) => void;
 }
@@ -48,12 +51,14 @@ export function Navbar({
   onSignOut,
   onOpenAdmin,
   onResendVerification,
+  onRefreshVerification,
   onReopenGateway,
   onNavigateSection,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [resending, setResending] = useState(false);
+  const [checkingVerify, setCheckingVerify] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   const isAccountMenuOpen = Boolean(authUser && accountOpen);
@@ -96,6 +101,19 @@ export function Navbar({
       setResending(false);
     }
   };
+
+  const handleCheckVerify = async () => {
+    setCheckingVerify(true);
+    try {
+      await onRefreshVerification();
+    } finally {
+      setCheckingVerify(false);
+    }
+  };
+
+  const isOwnerUnverified = Boolean(
+    authUser && isAuthorizedAdminEmail(authUser.email) && !authUser.isAdmin
+  );
 
   const initials = authUser ? getInitials(authUser.displayName, authUser.email) : '';
 
@@ -255,23 +273,39 @@ export function Navbar({
 
                     <div className="nav-menu-list">
                       {authUser.emailVerified === false && (
-                        <button
-                          type="button"
-                          className="nav-menu-item"
-                          role="menuitem"
-                          disabled={resending}
-                          onClick={handleResend}
-                        >
-                          <Mail size={15} color="#E0A94F" />
-                          <span>
-                            {resending
-                              ? t.nav.resendingVerificationBtn
-                              : t.nav.resendVerificationBtn}
-                          </span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="nav-menu-item"
+                            role="menuitem"
+                            disabled={resending || checkingVerify}
+                            onClick={handleCheckVerify}
+                          >
+                            <RefreshCw size={15} color="#34d399" />
+                            <span>
+                              {checkingVerify
+                                ? t.nav.checkingVerificationBtn
+                                : t.nav.checkVerificationBtn}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="nav-menu-item"
+                            role="menuitem"
+                            disabled={resending || checkingVerify}
+                            onClick={handleResend}
+                          >
+                            <Mail size={15} color="#E0A94F" />
+                            <span>
+                              {resending
+                                ? t.nav.resendingVerificationBtn
+                                : t.nav.resendVerificationBtn}
+                            </span>
+                          </button>
+                        </>
                       )}
 
-                      {authUser.isAdmin && (
+                      {(authUser.isAdmin || isOwnerUnverified) && (
                         <button
                           type="button"
                           className="nav-menu-item"
@@ -282,7 +316,9 @@ export function Navbar({
                           }}
                         >
                           <Shield size={15} color="#E0A94F" />
-                          <span>{t.nav.adminBtn}</span>
+                          <span>
+                            {authUser.isAdmin ? t.nav.adminBtn : t.nav.unlockAdminBtn}
+                          </span>
                         </button>
                       )}
 
@@ -376,18 +412,29 @@ export function Navbar({
               {authUser.email}
             </span>
             {authUser.emailVerified === false && (
-              <button
-                type="button"
-                className="auth-link-btn"
-                style={{ textAlign: 'left', fontSize: '0.76rem' }}
-                disabled={resending}
-                onClick={handleResend}
-              >
-                {resending ? t.nav.resendingVerificationBtn : t.nav.resendVerificationBtn}
-              </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <button
+                  type="button"
+                  className="auth-link-btn"
+                  style={{ textAlign: 'left', fontSize: '0.76rem', color: '#34d399' }}
+                  disabled={resending || checkingVerify}
+                  onClick={handleCheckVerify}
+                >
+                  {checkingVerify ? t.nav.checkingVerificationBtn : t.nav.checkVerificationBtn}
+                </button>
+                <button
+                  type="button"
+                  className="auth-link-btn"
+                  style={{ textAlign: 'left', fontSize: '0.76rem' }}
+                  disabled={resending || checkingVerify}
+                  onClick={handleResend}
+                >
+                  {resending ? t.nav.resendingVerificationBtn : t.nav.resendVerificationBtn}
+                </button>
+              </div>
             )}
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-              {authUser.isAdmin && (
+              {(authUser.isAdmin || isOwnerUnverified) && (
                 <button
                   type="button"
                   className="btn-brass"
@@ -398,7 +445,7 @@ export function Navbar({
                   }}
                 >
                   <Shield size={14} />
-                  <span>{t.nav.adminBtn}</span>
+                  <span>{authUser.isAdmin ? t.nav.adminBtn : t.nav.unlockAdminBtn}</span>
                 </button>
               )}
               <button

@@ -319,6 +319,15 @@ export async function resendVerificationEmail(): Promise<void> {
   }
 }
 
+export async function refreshCurrentAuthUser(): Promise<AuthUser | null> {
+  if (!isFirebaseConfigured || !auth?.currentUser) {
+    return null;
+  }
+  await auth.currentUser.reload();
+  await auth.currentUser.getIdToken(true);
+  return auth.currentUser.email ? buildAuthUserFromFirebase(auth.currentUser) : null;
+}
+
 export async function signOutUser(): Promise<void> {
   if (!isFirebaseConfigured || !auth) {
     try {

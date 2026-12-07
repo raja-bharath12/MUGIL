@@ -6,7 +6,9 @@ import {
   ImagePlus,
   Loader2,
   LogOut,
+  Mail,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Shield,
@@ -15,7 +17,7 @@ import {
 } from 'lucide-react';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import type { Translations } from '../i18n/translations';
-import { isFirebaseConfigured } from '../lib/firebase';
+import { isAuthorizedAdminEmail, isFirebaseConfigured } from '../lib/firebase';
 import type {
   AuthUser,
   CallbackRequest,
@@ -43,6 +45,8 @@ interface AdminDashboardProps {
   onUpdateSiteData: (next: SiteData) => void;
   onOpenLogin: () => void;
   onAuthenticated?: (user: AuthUser) => void;
+  onResendVerification?: () => Promise<void>;
+  onRefreshVerification?: () => Promise<void>;
   onSignOut: () => void;
   onExit: () => void;
   onShowToast: (msg: string) => void;
@@ -59,6 +63,8 @@ export function AdminDashboard({
   onUpdateSiteData,
   onOpenLogin,
   onAuthenticated,
+  onResendVerification,
+  onRefreshVerification,
   onSignOut,
   onExit,
   onShowToast,
@@ -73,6 +79,8 @@ export function AdminDashboard({
   const [callbacks, setCallbacks] = useState<CallbackRequest[]>([]);
   const [callbacksError, setCallbacksError] = useState(false);
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
+  const [resendingVerify, setResendingVerify] = useState(false);
+  const [checkingVerify, setCheckingVerify] = useState(false);
   const [gateError, setGateError] = useState('');
 
   const draft = draftOverride ?? siteData;
@@ -124,6 +132,7 @@ export function AdminDashboard({
   };
 
   if (!authUser || !authUser.isAdmin) {
+    const isOwnerUnverified = Boolean(authUser && isAuthorizedAdminEmail(authUser.email));
     return (
       <main className="admin-login-shell">
         <div className="admin-topbar">
@@ -154,7 +163,9 @@ export function AdminDashboard({
             {t.admin.dashboardTitle}
           </h1>
           <p style={{ margin: '0 0 20px', color: 'var(--ivory-muted)', fontSize: '0.92rem' }}>
-            {authUser
+            {isOwnerUnverified
+              ? t.admin.ownerNeedsVerifyNotice
+              : authUser
               ? t.admin.signedInCustomerNotice(authUser.email)
               : t.admin.unauthorizedBanner}
           </p>
@@ -172,7 +183,7 @@ export function AdminDashboard({
                 type="button"
                 className="auth-google-btn"
                 onClick={handleAdminGoogleLogin}
-                disabled={googleSigningIn}
+                disabled={googleSigningIn || resendingVerify || checkingVerify}
                 data-testid="admin-google-login-btn"
               >
                 {googleSigningIn ? (
@@ -198,7 +209,9 @@ export function AdminDashboard({
                   </svg>
                 )}
                 <span>
-                  {authUser ? t.admin.switchGoogleAdminBtn : t.admin.adminGoogleBtn}
+                  {authUser && !isOwnerUnverified
+                    ? t.admin.switchGoogleAdminBtn
+                    : t.admin.adminGoogleBtn}
                 </span>
               </button>
             ) : (
@@ -207,7 +220,53 @@ export function AdminDashboard({
               </button>
             )}
 
-            {isFirebaseConfigured && (
+            {isOwnerUnverified && onRefreshVerification && (
+              <button
+                type="button"
+                className="btn-brass"
+                disabled={googleSigningIn || resendingVerify || checkingVerify}
+                onClick={async () => {
+                  setCheckingVerify(true);
+                  try {
+                    await onRefreshVerification();
+                  } finally {
+                    setCheckingVerify(false);
+                  }
+                }}
+              >
+                {checkingVerify ? (
+                  <Loader2 size={16} className="auth-spin" />
+                ) : (
+                  <RefreshCw size={16} />
+                )}
+                <span>
+                  {checkingVerify ? t.admin.verifyingRefreshBtn : t.admin.verifyRefreshBtn}
+                </span>
+              </button>
+            )}
+
+            {isOwnerUnverified && onResendVerification && (
+              <button
+                type="button"
+                className="btn-outline"
+                disabled={googleSigningIn || resendingVerify || checkingVerify}
+                onClick={async () => {
+                  setResendingVerify(true);
+                  try {
+                    await onResendVerification();
+                  } finally {
+                    setResendingVerify(false);
+                  }
+                }}
+              >
+                <Mail size={15} color="#E0A94F" />
+                <span>
+                  {resendingVerify ? t.admin.resendingVerifyBtn : t.admin.resendVerifyBtn}
+                </span>
+              </button>
+            )}
+
+            {isFirebaseConfigured && !isOwnerUnverified && (
               <button
                 type="button"
                 className="btn-outline"
